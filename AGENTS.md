@@ -4,18 +4,24 @@ Read this file at the start of every session. Keep it short and correct; update 
 
 ## Project
 <!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
-See `SPEC.md` for goals, non-goals and acceptance criteria.
+Lab Booking is a web application that allows students to browse available laboratory sessions, book time slots, and manage their reservations. Administrators can manage laboratory schedules and bookings. See SPEC.md for goals, non-goals and acceptance criteria.
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
-- Install:
-- Run:
-- Test:
-- Coverage:
-- MCP server:
+- Install: npm install
+- Run: npm start
+- Test: npm test
+- Coverage: npm run coverage
+- MCP server: npm run --silent mcp
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+- Backend code lives in src/, organized into routes, services, and data access.
+- Frontend HTML, CSS, and JavaScript files live in public/.
+- Business rules go in src/services/. HTTP routes and MCP tools must use the same service functions.
+- SQL queries belong exclusively in src/data/.
+- Use environment variables for configuration and never commit secrets.
+- Use clear, descriptive names for files, functions, variables, and database tables.
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
