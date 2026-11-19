@@ -1,0 +1,23 @@
+# Local development database only. The password is a throwaway and the port is bound to
+# localhost, so it is not reachable from outside this machine. Real deployments set their own.
+services:
+  db:
+    image: postgres:16
+    container_name: labbooking-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: labbooking
+      POSTGRES_DB: labbooking
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - labbooking-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d labbooking"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  labbooking-data:

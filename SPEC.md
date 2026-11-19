@@ -105,3 +105,6 @@ Lab booking
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+- Passed: Opening /labs without signing redirects successfully. After signing in, three seeded labs are present with all properties described. Deleting a laboratory works. Sign Out successfully redirects
+- Missed: None
+- Changed: None
