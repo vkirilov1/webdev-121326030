@@ -19,3 +19,6 @@ coverage/
 
 # editor and OS files
 .DS_Store
+
+# claude settings
+.claude/settings.json

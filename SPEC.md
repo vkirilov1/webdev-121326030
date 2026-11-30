@@ -97,11 +97,33 @@ Lab booking
 - [AC-16] Deleting one laboratory session from the database and reloading /labs removes that session from the displayed list.
 - [AC-17] A student who signs out is redirected to /login and cannot access /labs until signing in again.
 
+### Slice 2: book a lab session
+- [AC-18] A signed-in student who books a lab session that exists and has not started yet gets 201 and sees a booking confirmation message, and an active booking for that student and session is saved in the bookings table.
+- [AC-19] Booking a lab session that does not exist is refused with 404, and no booking is created.
+- [AC-20] Booking a lab session that has already started, or sending a request without a valid lab session id, is refused with 400, and no booking is created.
+- [AC-21] A student who books the same lab session twice is refused with 409 and an error naming the session, and the bookings table still holds only one active booking for that student and session.
+- [AC-22] A student who already has three upcoming active bookings and tries to book a fourth session is refused with 409, and no booking is created.
+- [AC-23] Booking a lab session whose active bookings have reached its capacity is refused with 409 and a message saying the session is full, and no booking is created.
+- [AC-24] When more students than there are free places book the same session at the same moment, exactly as many bookings succeed as there were free places, the rest are refused with 409, and the session's capacity is never exceeded in the database.
+- [AC-25] A student who cancels their own active booking gets 204 and sees a cancellation message; the booking is marked cancelled in the database and its place becomes available again.
+- [AC-26] A student who tries to cancel another student's booking is refused with 403, and that booking stays active.
+- [AC-27] A booking or cancellation request without a signed-in session is refused with 401 before anything is checked or saved.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
 | AC-1 |  |
+| AC-18 |  |
+| AC-19 |  |
+| AC-20 |  |
+| AC-21 |  |
+| AC-22 |  |
+| AC-23 |  |
+| AC-24 |  |
+| AC-25 |  |
+| AC-26 |  |
+| AC-27 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
