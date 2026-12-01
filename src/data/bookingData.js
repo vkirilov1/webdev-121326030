@@ -98,6 +98,7 @@ async function listForStudent(userId) {
             to_char(s.session_date, 'YYYY-MM-DD') AS date,
             to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time,
+            (s.session_date + s.start_time) <= LOCALTIMESTAMP AS has_started,
             b.status,
             b.created_at,
             b.cancelled_at

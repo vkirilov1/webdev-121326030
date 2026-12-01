@@ -80,3 +80,19 @@ button.secondary:hover { background: #e8eefc; }
 .lab dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; }
 .lab dt { color: #555; }
 .lab dd { margin: 0; font-weight: 600; }
+
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.nav a { color: #1d4ed8; text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+.nav a[aria-current="page"] { color: #1c1c1c; font-weight: 600; }
+
+.message { margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid; }
+.message.success { color: #14532d; background: #e7f6ec; border-color: #86c79b; }
+.message.error { color: #7f1d1d; background: #fdecec; border-color: #e8a3a3; }
+
+.lab { display: flex; flex-direction: column; }
+.lab button { margin-top: auto; }
+.lab dl { margin-bottom: 1rem; }
+.lab.inactive { opacity: 0.7; }
+
+button:disabled { color: #555; background: #d9dce1; border-color: #d9dce1; cursor: not-allowed; }

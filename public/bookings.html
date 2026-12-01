@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My bookings - Lab booking</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Lab booking</h1>
+    <nav class="nav">
+      <a href="/labs">Available laboratories</a>
+      <a href="/bookings" aria-current="page">My bookings</a>
+      <button id="sign-out" type="button" class="secondary">Sign out</button>
+    </nav>
+  </header>
+  <main class="page">
+    <h2>My bookings</h2>
+    <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
+    <p id="status" role="status">Loading…</p>
+    <p id="empty" hidden>You have no bookings yet. <a href="/labs">Book a laboratory session.</a></p>
+    <ul id="bookings" class="labs"></ul>
+  </main>
+  <script src="/js/ui.js"></script>
+  <script src="/js/bookings.js"></script>
+</body>
+</html>

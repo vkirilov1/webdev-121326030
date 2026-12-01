@@ -9,13 +9,19 @@
 <body>
   <header class="topbar">
     <h1>Lab booking</h1>
-    <button id="sign-out" type="button" class="secondary">Sign out</button>
+    <nav class="nav">
+      <a href="/labs" aria-current="page">Available laboratories</a>
+      <a href="/bookings">My bookings</a>
+      <button id="sign-out" type="button" class="secondary">Sign out</button>
+    </nav>
   </header>
   <main class="page">
     <h2>Available laboratories</h2>
+    <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
     <p id="status" role="status">Loading…</p>
     <ul id="labs" class="labs"></ul>
   </main>
+  <script src="/js/ui.js"></script>
   <script src="/js/labs.js"></script>
 </body>
 </html>

@@ -87,6 +87,7 @@ async function listMyBookings(userId) {
     date: row.date,
     startTime: row.start_time,
     endTime: row.end_time,
+    hasStarted: row.has_started,
     status: row.status,
     createdAt: row.created_at,
     cancelledAt: row.cancelled_at,

@@ -1,6 +1,9 @@
 'use strict';
 
+// Uses ui.js: callApi, showMessage, bookAction, bookedMessage.
+
 const statusBox = document.getElementById('status');
+const notice = document.getElementById('notice');
 const list = document.getElementById('labs');
 
 function detail(label, value) {
@@ -13,7 +16,7 @@ function detail(label, value) {
   return row;
 }
 
-function renderLab(lab) {
+function renderLab(lab, bookedIds) {
   const item = document.createElement('li');
   item.className = 'lab';
 
@@ -27,24 +30,44 @@ function renderLab(lab) {
     detail('Available places', String(lab.availablePlaces))
   );
 
-  item.append(title, facts);
+  const action = bookAction(lab, bookedIds);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = action.label;
+  button.disabled = action.disabled;
+  button.setAttribute('aria-label', `${action.label} ${lab.name}`);
+  button.addEventListener('click', () => book(lab, button));
+
+  item.append(title, facts, button);
   return item;
 }
 
+async function book(lab, button) {
+  button.disabled = true; // no double booking from a double click
+  button.textContent = 'Booking…';
+  const result = await callApi('POST', '/api/bookings', { labSessionId: lab.id });
+  if (result.signedOut) return;
+  if (result.ok) showMessage(notice, bookedMessage(lab), 'success');
+  else showMessage(notice, result.message, 'error');
+  await loadLabs(); // places have changed, whatever the answer was
+}
+
 async function loadLabs() {
-  try {
-    const response = await fetch('/api/labs');
-    if (response.status === 401) {
-      window.location.href = '/login';
-      return;
-    }
-    if (!response.ok) throw new Error('bad status');
-    const { labs } = await response.json();
-    list.replaceChildren(...labs.map(renderLab));
-    statusBox.textContent = labs.length === 0 ? 'No laboratory sessions are available right now.' : '';
-  } catch {
+  const [labsResult, bookingsResult] = await Promise.all([
+    callApi('GET', '/api/labs'),
+    callApi('GET', '/api/bookings'),
+  ]);
+  if (labsResult.signedOut || bookingsResult.signedOut) return;
+  if (!labsResult.ok) {
     statusBox.textContent = 'Could not load the laboratory sessions. Reload the page to try again.';
+    return;
   }
+  const { labs } = labsResult.data;
+  // If the bookings could not be loaded, the server still refuses a duplicate with a clear message.
+  const mine = bookingsResult.ok ? bookingsResult.data.bookings : [];
+  const bookedIds = new Set(mine.filter((b) => b.status === 'active').map((b) => b.labSessionId));
+  list.replaceChildren(...labs.map((lab) => renderLab(lab, bookedIds)));
+  statusBox.textContent = labs.length === 0 ? 'No laboratory sessions are available right now.' : '';
 }
 
 document.getElementById('sign-out').addEventListener('click', async () => {

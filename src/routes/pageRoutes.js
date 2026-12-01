@@ -16,4 +16,8 @@ router.get(['/labs', '/labs.html'], requireAuthPage, (req, res) => {
   res.sendFile(path.join(publicDir, 'labs.html'));
 });
 
+router.get(['/bookings', '/bookings.html'], requireAuthPage, (req, res) => {
+  res.sendFile(path.join(publicDir, 'bookings.html'));
+});
+
 module.exports = router;

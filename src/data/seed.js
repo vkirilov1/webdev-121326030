@@ -11,6 +11,8 @@ const SESSIONS = [
   ['Chemistry Lab A', '2026-12-01', '09:00', '11:00', 12],
   ['Physics Lab B', '2026-12-02', '13:00', '15:00', 8],
   ['Computer Lab C', '2026-12-03', '10:00', '12:00', 20],
+  ['Computer Lab D', '2026-12-04', '10:00', '12:00', 30],
+  ['Computer Lab E', '2026-12-05', '10:00', '12:00', 20],
 ];
 
 const STUDENT_EMAIL = 'student@example.com';

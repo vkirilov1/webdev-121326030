@@ -12,6 +12,7 @@ async function listLabs() {
     startTime: session.start_time,
     endTime: session.end_time,
     capacity: session.capacity,
+    hasStarted: session.has_started,
     // Never below zero, even if capacity is lowered below the bookings already made.
     availablePlaces: Math.max(0, session.capacity - session.taken),
   }));
