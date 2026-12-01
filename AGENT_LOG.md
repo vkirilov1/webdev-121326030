@@ -25,6 +25,8 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Delegated: the plan, migration, service, endpoints, authorization, UI and first drafts of the tests
 - Autonomy: the agent works alone within one step of the plan, then stops; I run the tests, read the diff and make the commit. Everything on the "Always ask before" list in AGENTS.md stops it with a permission prompt (rules in .claude/settings.json), which I answer once, never "always".
 - Checkpoints: plan review before any code; the rule test shown failing before the service exists; npm test green before each commit; the migration applied to an empty database; a permission prompt for every always-ask action
+- Went wrong: step 2's transaction helper released row locks on errors, but a failed ROLLBACK put a broken connection back in the pool, and a stuck lock could block bookings forever. Fixed: the broken connection is destroyed, lock_timeout 5 s and statement_timeout 10 s apply, proven by test/transaction.test.js.
+- Changed by hand: nothing
 
 Plan
 1. Migration `src/data/migrations/004_bookings.sql`: bookings (user, lab session, status active/cancelled, created_at, cancelled_at), a partial unique index so a student holds at most one active booking per session.
