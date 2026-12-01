@@ -16,8 +16,8 @@ Lab booking
 - Administrative Control: allow administrators or lab assistants to manage laboratory schedules, available time slots, and bookings.
 
 ## Non-goals
-- No payments: every event is free.
-- No email or push notifications: members check the site.
+- No payments: every lab session is free.
+- No email or push notifications: students check the site.
 - No mobile app: one web UI that also works on a phone screen.
 - No academic management: grades, assignment and courses are not managed through the app.
 - No tracking: whether the student attended the lab session or used any equipment is not tracked.
@@ -43,35 +43,53 @@ Lab booking
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local: Students can register and sign in using their email address and password. Passwords are stored as bcrypt hashes, never as plaintext.
-- Provider: Google Sign-In using OAuth 2.0 authorization-code flow, handled by the Express backend.
-- Linking: Google accounts are linked to existing local accounts only when Google confirms that the email address is verified. Account linking must not create duplicate accounts for the same verified email address.
+Built:
+- Local sign-in: email and password at /login. Passwords are bcrypt hashes (cost 10), never stored or logged as text. A wrong email and a wrong password get the same answer, and the same bcrypt work runs for an unknown email, so the reply does not reveal which accounts exist.
+- Sessions: sign-in creates a random 32-byte token sent in an HttpOnly, SameSite=Lax cookie `sid` (Secure in production). Only its SHA-256 hash is stored, in the `sessions` table, so a database leak gives no usable token. A session ends after 7 days without use (each request extends it) and after 30 days at most; signing out deletes it. The MCP server uses the same kind of token (`MCP_TOKEN`).
+- Roles: `student` or `admin` in the users table, read through the session on every request, never taken from the request. Students browse, book and cancel; admins create, edit and delete lab sessions and cannot book (AC-38). Guards: `requireAuth` (401) and `requireAdmin` (403) for the API, `requireAuthPage`, `requireAdminPage` and `requireStudentPage` (redirects) for pages, all in `src/middleware/requireAuth.js`.
+- Accounts: `npm run db:seed` creates `student@example.com` and `admin@example.com`.
+
+Planned (not built yet):
+- Registration: students create their own account (AC-2).
+- Provider: Google Sign-In using the OAuth 2.0 authorization-code flow, handled by the Express backend.
+- Linking: a Google account is linked to an existing local account only when Google confirms the email address is verified, so one verified email is always one account, never two.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
      Each tool calls the same service functions the HTTP API calls, so the same rules apply.
      A description shorter than 20 characters is not a description. -->
-Every tool calls the same service function the HTTP API calls (`mcp-server/tools.js`). Clients start it from `.vscode/mcp.json` (VS Code Copilot) or `.mcp.json` (Claude Code), both with `node --env-file-if-exists=.env mcp-server/server.js`, so the token stays in the git-ignored `.env`. The server reads `.env` once when it starts: after changing MCP_TOKEN, restart it. The server runs as the user whose session token is in `MCP_TOKEN` (made with `npm run mcp:token`), checked by `authService.authenticate` like the browser's cookie; without a valid token every project tool is refused.
+The project's own MCP server, grown out of Exercise 1: hand-written JSON-RPC over stdin/stdout, one message per line (`mcp-server/server.js`), no SDK. The tools are in `mcp-server/tools.js`, and each calls the same service function the HTTP API calls, so the same rules, locks and messages apply; no tool contains SQL. A refused rule comes back as a tool error (`isError`) carrying the service's own message; anything unexpected is logged to stderr and the client gets "Something went wrong.".
+
+Who is calling: the server runs as the user whose session token is in `MCP_TOKEN`, checked on every call by `authService.authenticate`, exactly like the browser's cookie. Without a valid token every project tool is refused (AC-34). `npm run mcp:token` signs in and prints a token; it expires like any session.
+
+Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code from `.mcp.json`, both as `node --env-file-if-exists=.env mcp-server/server.js`, so the token stays in the git-ignored `.env`. The server reads `.env` once when it starts: after changing `MCP_TOKEN`, restart it. `find_lecture` stays from Exercise 1 so that exercise's check still passes; it is not one of the project's tools.
 
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
 | list_available_labs | Lists every laboratory session with id, name, date, time slot, capacity, free places, and whether it has started | any signed-in user (MCP_TOKEN) |
 | get_lab_details | Returns one laboratory session by id: name, date, time slot, capacity, free places, and whether it has started | any signed-in user (MCP_TOKEN) |
 | check_lab_availability | Says whether the token's user could book a session now: free places, started or not, already booked by them | any signed-in user (MCP_TOKEN) |
-| get_student_bookings | Returns the token user's own bookings, active and cancelled, with session details and status; never anyone else's | the student themselves (MCP_TOKEN) |
-| create_lab_booking | Books a session for the token's user through bookingService.createBooking, with every booking rule; the client asks the person to confirm first | the student themselves (MCP_TOKEN) |
-| cancel_lab_booking | Cancels one of the token user's own bookings through bookingService.cancelBooking; refused for someone else's booking or once started | the student themselves (MCP_TOKEN) |
+| get_student_bookings | Returns the token user's own bookings, active and cancelled, with session details and status; never anyone else's | the user themselves (MCP_TOKEN) |
+| create_lab_booking | Books a session for the token's user through bookingService.createBooking, with every booking rule; the client asks the person to confirm first | students only; an admin's token is refused (AC-38) |
+| cancel_lab_booking | Cancels one of the token user's own bookings through bookingService.cancelBooking; refused for someone else's booking or once started | the student who made the booking (MCP_TOKEN) |
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
-- Stack: Plain HTML, CSS, and JavaScript for the frontend, with Node.js and Express for the backend. PostgreSQL is used for persistent data storage. The interface communicates with the backend through REST API endpoints.
-- Screens:
-     - Login: Student login using email and password, with an option to sign in using Google.
-     - Registration: Student account creation.
-     - Available Laboratories: Displays available laboratory sessions, dates, times, and remaining capacity.
-     - Lab Details: Displays detailed information about a selected laboratory session and allows students to book an available slot.
-     - My Bookings: Displays the student's reservations and allows cancellation.
-     - Admin Dashboard: Allows administrators to create, edit, and remove laboratory sessions and manage bookings.
+- Stack: plain HTML, CSS and JavaScript in `public/`, no framework and no build step; Node.js with Express 5 serves the pages and a JSON API; PostgreSQL 16 stores the data. Pages talk to the API with `fetch` through one helper, `callApi` in `public/js/ui.js`, which sends a signed-out user to /login and turns every failure into one readable sentence.
+- Shared logic: what a screen shows (button labels, messages, the client-side checks) is in pure functions in `public/js/ui.js`, which the Node tests run on real API replies. The page scripts only build elements and wire buttons. Text from the server or the model is always inserted with `textContent`, never as HTML.
+- Every screen has four states: loading ("Loading…", buttons that say "Booking…", "Thinking…"), empty (what the list is for and what to do next), error (a sentence, never a raw body; a 503 says the system is busy) and success (a confirmation that names the session, and the list reloads).
+- Validation: the browser checks input first (the suggestion text, the admin form) so the user gets an answer at once; the server checks everything again, and its answer is the one that counts.
+- Screens built:
+     - Login (/login): email and password.
+     - Available laboratories (/labs): every session with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
+     - My bookings (/bookings): the student's bookings with status, and Cancel for active ones that have not started, after a confirmation. Admins are sent to /labs.
+     - Admin (/admin): a form that creates or edits a session, and the list of sessions with "Booked n of m", Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
+     - The nav fits the role: students see My bookings, admins see Admin.
+- Screens planned (not built yet):
+     - Registration: student account creation (AC-2).
+     - Login with Google.
+     - Lab Details: one session on its own page. The lab list already shows every detail the database holds, so this waits for more data (room, description).
+     - Admin booking management: seeing and cancelling students' bookings.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -86,9 +104,32 @@ One request traced: a student clicks Book on /labs (`POST /api/bookings {"labSes
 - Database: the `bookings` table from `src/data/migrations/004_bookings.sql`; its unique partial index is the last guard against a duplicate active booking.
 - Back up: a refused rule is a service error that `src/routes/httpErrors.js` turns into 400/403/404/409; success is 201, and `labs.js` shows the confirmation from `ui.js`.
 
+Layers (one folder each; a layer only calls the one below it):
+- Pages: `public/*.html` and `public/js/` (browser).
+- HTTP: `src/app.js` (body parsing, cookies, routers, last error handler), `src/middleware/requireAuth.js` (who is signed in, which role), `src/routes/*.js` (read the request, call one service function, map errors to status codes in `src/routes/httpErrors.js`). No rule lives here.
+- Services: `src/services/*.js`, every business rule: `authService`, `bookingService`, `labService`, `recommendService`. They throw errors from `src/services/errors.js` that carry no HTTP status.
+- Data: `src/data/*.js`, all SQL; `transaction.js` runs a function in one transaction with lock and statement timeouts; `db.js` is the pool (time zone Europe/Sofia); migrations in `src/data/migrations/`.
+- Outside the app: `src/clients/geminiClient.js` is the only code that talks to the model provider.
+
+Data model (migrations 001 to 004):
+- `lab_sessions`: name, date, start and end time, capacity; unique per name, date and start time; end after start; capacity above 0.
+- `users`: email (unique, lowercase), bcrypt hash, role `student` or `admin`.
+- `sessions`: SHA-256 of the sign-in token, user, idle and absolute expiry.
+- `bookings`: user, lab session, status `active` or `cancelled`, created and cancelled time. A partial unique index allows one active booking per student and session. Deleting a user or a lab session deletes its bookings.
+
+Errors, one mapping for the whole API: ValidationError 400, ForbiddenError 403, NotFoundError 404, ConflictError 409, each with `{ error, code }`; malformed JSON 400; a lock or query timeout (DatabaseBusyError) 503 with Retry-After; anything else 500 with a general message, details only in the server log.
+
+Concurrency: a booking locks the student's row, then the session's row, always in that order, so two bookings cannot both take the last place (AC-24) and two transactions cannot wait for each other in a circle. Cancelling locks the booking row; an admin's capacity change locks the session row, the same row bookings lock.
+
+The other front doors use the same layers:
+- MCP: `mcp-server/server.js` → `mcp-server/tools.js` → `authService.authenticate(MCP_TOKEN)` → the same service function the route calls.
+- Suggestions: `POST /api/recommendations` → `src/routes/recommendationRoutes.js` → `recommendService` → `labService` and `bookingService` for the session list, and `geminiClient` for the ranking; the provider is chosen in `createApp`, so tests pass a fake.
+- Admin: `POST/PUT/DELETE /api/labs` → `requireAdmin` → `src/routes/labRoutes.js` → `labService` → `src/data/labData.js`.
+
 Where the code does not match this layering:
 - Whether a session "has started" is a business rule, but it is computed in SQL in the data layer (`has_started` in `src/data/bookingData.js` and `src/data/labData.js`), and the service only reads the result. It lives there so the check uses the database clock inside the same locked transaction; the cost is that the rule is split across two layers.
 - `src/app.js` (HTTP) imports `DatabaseBusyError` straight from `src/data/errors.js`, skipping the service layer, to answer a database timeout with 503.
+- The same error class is imported by `mcp-server/tools.js`, so a timeout reaches an MCP client as "the system is busy" instead of "Something went wrong.", and `src/services/labService.js` catches the data layer's `DuplicateRowError` to turn a unique-index violation into a 409. Both let the layers above know a data-layer type.
 
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
@@ -108,9 +149,9 @@ Where the code does not match this layering:
 - [AC-12] An administrator who modifies a laboratory session sees the updated information on the booking page, and the changes are persisted in the database.
 - [AC-13] An administrator who deletes a laboratory session no longer sees it in the available sessions list, and the database reflects its deletion or inactive status.
 
-### Slice 1: sign-in and <list screen>
+### Slice 1: sign-in and the lab list
 - [AC-14] A visitor who opens /labs without signing in is redirected to /login instead.
-- [AC-15] After signing in with a seeded student account, /labs displays the three seeded laboratory sessions, each with its name, date, time slot, and number of available places.
+- [AC-15] After signing in with a seeded student account, /labs displays the seeded laboratory sessions (three at first, five since Slice 2), each with its name, date, time slot, and number of available places.
 - [AC-16] Deleting one laboratory session from the database and reloading /labs removes that session from the displayed list.
 - [AC-17] A student who signs out is redirected to /login and cannot access /labs until signing in again.
 
@@ -205,3 +246,8 @@ Slice 4 (administration) and CI
 - Passed: AC-11 to AC-13 and AC-35 to AC-37. The admin check is middleware on the routes (`requireAdmin`), with the role read from the database through the session; removing it from one route fails the 403 test. CI now runs the tests against a PostgreSQL service container; rehearsed locally on an empty database without .env, all four jobs pass.
 - Missed: the first version let an administrator book sessions like a student and showed them My bookings; the spec never said who may book. Found by hand in review.
 - Changed: added AC-38 (booking is for students only, enforced in the booking service so the website, API and MCP tools all refuse an admin). AC-13 is a hard delete that removes the session's bookings with it (the spec allowed deletion or an inactive status); AC-35 to AC-37 were added for the refusals the original criteria did not cover. A seeded admin account, admin@example.com, was added.
+
+Not built yet (planned for later exercises)
+- Registration (AC-2) and Google sign-in with account linking, as described under Auth.
+- The Lab Details screen and admin booking management, as described under UI.
+- Modifying a booking (the Goals mention it): today a student cancels and books another session.
