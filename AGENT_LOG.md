@@ -65,3 +65,11 @@ Plan
 - Decisions: only DATABASE_URL is required. The exercise's SESSION_SECRET does not exist here: sessions are random tokens stored as hashes, nothing is signed. /health runs before the session code, so it needs no sign-in
 - Went wrong: the self-check requests `/`, which had no route (404); now it redirects to /labs. A body over 10 KB was a 500; now 413
 - Changed by hand: cleaned up .env.example (removed the committed seed password); created the Google OAuth client
+
+## 2026-12-02 · Exercise 4, step 2: Dockerfile
+- Goal: an image that builds and runs the app the same way locally and on Render
+- Delegated: Dockerfile, .dockerignore, shutdown on SIGTERM in src/server.js
+- Checkpoints: built the image; listed /app inside it (no .env, .git, tests or MCP server; runs as user `node`); bcrypt works on Alpine; ran the container and got /health 200 from it; a sign-in through the container sets a cookie with HttpOnly, Secure and SameSite; `docker stop` takes 134 ms
+- Decisions: node:22-alpine, one stage (bcrypt ships a musl binary, nothing to compile); `npm ci --omit=dev`; CMD runs `node src/server.js` directly rather than `npm start`, so the app itself receives SIGTERM
+- Went wrong: (1) as PID 1 in a container, Node ignores SIGTERM unless it handles it, so every deploy would have waited out the platform's timeout and killed requests; the server now closes and exits. (2) The codespace could not reach Docker Hub (timeouts, Google reachable); the same node:22-alpine came from Google's mirror, mirror.gcr.io, for the local build only; the Dockerfile still names node:22-alpine. (3) `--env-file .env` with `localhost` in DATABASE_URL cannot work inside a container; with Neon in .env it will.
+- Changed by hand:

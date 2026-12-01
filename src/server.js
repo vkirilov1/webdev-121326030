@@ -13,6 +13,21 @@ if (missing.length > 0) {
 const { createApp } = require('./app');
 
 const port = Number(process.env.PORT) || 3000;
-createApp().listen(port, () => {
+const server = createApp().listen(port, () => {
   console.log(`Lab booking listening on http://localhost:${port}`);
 });
+
+// In a container this process is PID 1, which gets no default handling of SIGTERM: without
+// this, `docker stop` and every Render deploy would wait out their timeout and then kill the
+// app mid-request. Stop taking new requests, let the running ones finish, close the database
+// pool, then exit. Ctrl+C (SIGINT) does the same.
+function shutDown(signal) {
+  console.log(`${signal} received, shutting down`);
+  server.close(async () => {
+    await require('./data/db').end();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref(); // a request that never ends must not block it
+}
+process.once('SIGTERM', () => shutDown('SIGTERM'));
+process.once('SIGINT', () => shutDown('SIGINT'));

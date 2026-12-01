@@ -1,0 +1,35 @@
+# Everything the running app does not need stays out of the image.
+
+# Secrets: real values come from the platform, never from a file baked into the image.
+.env
+.env.*
+!.env.example
+
+# Installed inside the image by npm ci, for the image's own system.
+node_modules
+
+# History, tests, CI, editor and agent settings, docs, local tooling.
+.git
+.github
+.devcontainer
+.vscode
+.claude
+.gemini
+.mcp.json
+test
+checks
+docs
+coverage
+*.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# The MCP server runs locally next to an AI client, not in the deployed app.
+mcp-server
+
+# Repository bookkeeping the app never reads.
+course.json
+exercise2Link.txt
+.gitignore
+.env.example
