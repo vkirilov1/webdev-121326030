@@ -10,7 +10,7 @@ const { sendServiceError } = require('./httpErrors');
 
 const router = express.Router();
 
-// 401 for every booking route before anything is read or checked (AC-27).
+// 401 for every booking route, cancelling included, before anything is read or checked (AC-27).
 router.use(requireAuth);
 
 // POST /api/bookings { labSessionId } -> 201 | 400 | 401 | 404 | 409 | 503
@@ -30,6 +30,19 @@ router.get('/', async (req, res, next) => {
     res.json({ bookings: await bookingService.listMyBookings(req.user.id) });
   } catch (err) {
     next(err);
+  }
+});
+
+// DELETE /api/bookings/:id -> 204 | 400 | 401 | 403 | 404 | 409 | 503
+// Only digits become a number; anything else ("abc", "1.5", "-1") reaches the service as NaN
+// and is refused there with 400, so the rule stays in one place.
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const bookingId = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
+    await bookingService.cancelBooking(req.user.id, bookingId);
+    res.status(204).end();
+  } catch (err) {
+    sendServiceError(res, err, next);
   }
 });
 

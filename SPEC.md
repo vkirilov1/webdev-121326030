@@ -108,6 +108,7 @@ Lab booking
 - [AC-25] A student who cancels their own active booking gets 204 and sees a cancellation message; the booking is marked cancelled in the database and its place becomes available again.
 - [AC-26] A student who tries to cancel another student's booking is refused with 403, and that booking stays active.
 - [AC-27] A booking or cancellation request without a signed-in session is refused with 401 before anything is checked or saved.
+- [AC-28] A student who tries to cancel their booking for a lab session that has already started (in progress or finished) is refused with 400 and a message saying it can no longer be cancelled, and the booking stays active.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -124,6 +125,7 @@ Lab booking
 | AC-25 |  |
 | AC-26 |  |
 | AC-27 |  |
+| AC-28 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

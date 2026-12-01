@@ -16,6 +16,10 @@ const {
   AlreadyBookedError,
   TooManyBookingsError,
   SessionFullError,
+  CancelAfterStartError,
+  ForbiddenError,
+  NotYourBookingError,
+  AlreadyCancelledError,
 } = require('../src/services/errors');
 
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -210,4 +214,130 @@ test('AC-24 one student booking two sessions at the same moment cannot pass the 
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
   assert.ok(results.find((r) => r.status === 'rejected').reason instanceof TooManyBookingsError);
   assert.equal(await activeBookings({ userId: student }), 3);
+});
+
+async function bookingStatus(bookingId) {
+  const result = await pool.query('SELECT status, cancelled_at FROM bookings WHERE id = $1', [bookingId]);
+  return result.rows[0];
+}
+
+test('AC-25 a student cancels their own active booking: it is marked cancelled and the place is free again', async () => {
+  const session = await newSession({ capacity: 1 });
+  const student = await newStudent();
+  const booking = await bookingService.createBooking(student, session.id);
+  await assert.rejects(bookingService.createBooking(await newStudent(), session.id), SessionFullError);
+
+  await bookingService.cancelBooking(student, booking.id);
+
+  const row = await bookingStatus(booking.id);
+  assert.equal(row.status, 'cancelled');
+  assert.ok(row.cancelled_at, 'cancelled_at is set');
+  const late = await bookingService.createBooking(await newStudent(), session.id);
+  assert.equal(late.status, 'active', 'the freed place can be booked');
+});
+
+test('AC-25 cancelling a booking that is already cancelled is refused with AlreadyCancelledError', async () => {
+  const student = await newStudent();
+  const session = await newSession();
+  const booking = await bookingService.createBooking(student, session.id);
+  await bookingService.cancelBooking(student, booking.id);
+
+  const err = await bookingService.cancelBooking(student, booking.id).catch((e) => e);
+
+  assert.ok(err instanceof AlreadyCancelledError);
+  assert.ok(err instanceof ConflictError);
+  assert.ok(err.message.includes(session.name), 'the error names the session');
+});
+
+test('AC-25 two simultaneous cancellations of one booking: one succeeds, the other is refused', async () => {
+  const student = await newStudent();
+  const booking = await bookingService.createBooking(student, (await newSession()).id);
+
+  const results = await Promise.allSettled([
+    bookingService.cancelBooking(student, booking.id),
+    bookingService.cancelBooking(student, booking.id),
+  ]);
+
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.ok(results.find((r) => r.status === 'rejected').reason instanceof AlreadyCancelledError);
+});
+
+test('AC-26 cancelling another student\'s booking is refused with NotYourBookingError and it stays active', async () => {
+  const owner = await newStudent();
+  const other = await newStudent();
+  const booking = await bookingService.createBooking(owner, (await newSession()).id);
+
+  const err = await bookingService.cancelBooking(other, booking.id).catch((e) => e);
+
+  assert.ok(err instanceof NotYourBookingError);
+  assert.ok(err instanceof ForbiddenError);
+  assert.equal((await bookingStatus(booking.id)).status, 'active');
+});
+
+test('AC-26 another student\'s cancelled booking is still refused as not yours, not as already cancelled', async () => {
+  const owner = await newStudent();
+  const booking = await bookingService.createBooking(owner, (await newSession()).id);
+  await bookingService.cancelBooking(owner, booking.id);
+
+  await assert.rejects(bookingService.cancelBooking(await newStudent(), booking.id), NotYourBookingError);
+});
+
+test('AC-9 cancelling a booking that does not exist is refused with NotFoundError', async () => {
+  await assert.rejects(bookingService.cancelBooking(await newStudent(), 2147483647), NotFoundError);
+});
+
+test('AC-9 a booking id that is not a positive whole number is refused with ValidationError', async () => {
+  const student = await newStudent();
+  for (const id of [undefined, NaN, '3', 0, -1, 1.5, 2147483648]) {
+    await assert.rejects(bookingService.cancelBooking(student, id), ValidationError, String(id));
+  }
+});
+
+// The booking is inserted directly, because the service would refuse to book a started session.
+async function startedBooking(userId, { daysFromToday = 0, startsAgo = '1 minute' } = {}) {
+  const session = (await pool.query(
+    `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
+     SELECT $1, (LOCALTIMESTAMP - $3::interval)::date + $2::int,
+            LEAST((LOCALTIMESTAMP - $3::interval)::time, '23:00'), '23:59:59', 5 -- end after start, even just past midnight
+     RETURNING id, name`,
+    [`Started lab ${RUN} ${sessionIds.length}`, daysFromToday, startsAgo]
+  )).rows[0];
+  sessionIds.push(session.id);
+  const booking = (await pool.query(
+    'INSERT INTO bookings (user_id, lab_session_id) VALUES ($1, $2) RETURNING id', [userId, session.id]
+  )).rows[0];
+  return { session, bookingId: booking.id };
+}
+
+test('AC-28 cancelling a booking for a session that is in progress is refused with CancelAfterStartError', async () => {
+  const student = await newStudent();
+  const { session, bookingId } = await startedBooking(student);
+
+  const err = await bookingService.cancelBooking(student, bookingId).catch((e) => e);
+
+  assert.ok(err instanceof CancelAfterStartError);
+  assert.ok(err instanceof ValidationError);
+  assert.ok(err.message.includes(session.name), 'the error names the session');
+  assert.equal((await bookingStatus(bookingId)).status, 'active');
+});
+
+test('AC-28 cancelling a booking for a session that has finished is refused too', async () => {
+  const student = await newStudent();
+  const { bookingId } = await startedBooking(student, { daysFromToday: -3 });
+  await assert.rejects(bookingService.cancelBooking(student, bookingId), CancelAfterStartError);
+  assert.equal((await bookingStatus(bookingId)).status, 'active');
+});
+
+test('AC-28 a booking for a session that starts later today can still be cancelled', async () => {
+  const student = await newStudent();
+  const session = (await pool.query(
+    `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
+     SELECT $1, (LOCALTIMESTAMP + interval '2 minutes')::date, (LOCALTIMESTAMP + interval '2 minutes')::time, '23:59:59.999999', 5
+     RETURNING id`,
+    [`Later today lab ${RUN}`]
+  )).rows[0];
+  sessionIds.push(session.id);
+  const booking = await bookingService.createBooking(student, session.id);
+  await bookingService.cancelBooking(student, booking.id);
+  assert.equal((await bookingStatus(booking.id)).status, 'cancelled');
 });

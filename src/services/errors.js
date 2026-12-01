@@ -32,6 +32,29 @@ class SessionStartedError extends ValidationError {
   }
 }
 
+// A booking for a lab session that has started can no longer be cancelled.
+class CancelAfterStartError extends ValidationError {
+  constructor(sessionName) {
+    super(`${sessionName} has already started, so this booking can no longer be cancelled.`);
+    this.name = 'CancelAfterStartError';
+  }
+}
+
+// The request is valid, but the signed-in user may not do it to this record.
+class ForbiddenError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}
+
+class NotYourBookingError extends ForbiddenError {
+  constructor() {
+    super('You can only cancel your own bookings.');
+    this.name = 'NotYourBookingError';
+  }
+}
+
 // The request clashes with the current state of the data.
 class ConflictError extends Error {
   constructor(message) {
@@ -61,13 +84,24 @@ class SessionFullError extends ConflictError {
   }
 }
 
+class AlreadyCancelledError extends ConflictError {
+  constructor(sessionName) {
+    super(`Your booking for ${sessionName} is already cancelled.`);
+    this.name = 'AlreadyCancelledError';
+  }
+}
+
 module.exports = {
   ValidationError,
   InvalidCredentialsError,
   NotFoundError,
   SessionStartedError,
+  CancelAfterStartError,
+  ForbiddenError,
+  NotYourBookingError,
   ConflictError,
   AlreadyBookedError,
   TooManyBookingsError,
   SessionFullError,
+  AlreadyCancelledError,
 };

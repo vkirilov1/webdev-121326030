@@ -64,6 +64,30 @@ async function insert(client, userId, labSessionId) {
   return result.rows[0];
 }
 
+// Locks one booking's row, so two cancellations of the same booking run one after the other.
+// FOR UPDATE OF b locks only the booking, not its lab session. "Started" uses the database clock.
+async function lockBooking(client, bookingId) {
+  const result = await client.query(
+    `SELECT b.id, b.user_id, b.status, s.name,
+            (s.session_date + s.start_time) <= LOCALTIMESTAMP AS has_started
+       FROM bookings b
+       JOIN lab_sessions s ON s.id = b.lab_session_id
+      WHERE b.id = $1
+        FOR UPDATE OF b`,
+    [bookingId]
+  );
+  return result.rows[0] || null;
+}
+
+// The row is kept and marked cancelled, so the student's history stays; its place is free
+// because every place count only counts active bookings.
+async function markCancelled(client, bookingId) {
+  await client.query(
+    "UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE id = $1",
+    [bookingId]
+  );
+}
+
 // A student's own bookings, active and cancelled, with the session they belong to.
 // Read-only, so it needs no transaction.
 async function listForStudent(userId) {
@@ -94,4 +118,6 @@ module.exports = {
   hasActiveBooking,
   countUpcomingForStudent,
   insert,
+  lockBooking,
+  markCancelled,
 };

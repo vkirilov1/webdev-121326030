@@ -201,3 +201,84 @@ test('AC-5 available places on /api/labs drop with each active booking and ignor
   );
   assert.equal(await placesNow(), 3, 'a cancelled booking gives its place back');
 });
+
+function cancel(student, bookingId) {
+  return t.request('DELETE', `/api/bookings/${bookingId}`, { cookie: student?.cookie });
+}
+
+async function statusOf(bookingId) {
+  return (await t.pool.query('SELECT status FROM bookings WHERE id = $1', [bookingId])).rows[0].status;
+}
+
+test('AC-27 cancelling without signing in is refused with 401 and the booking stays active', async () => {
+  const student = await t.newSignedInStudent();
+  const { booking } = await (await book(student, (await t.newSession()).id)).json();
+
+  assert.equal((await cancel(null, booking.id)).status, 401);
+  assert.equal((await cancel(null, 'nonsense')).status, 401, '401 before the id is even checked');
+  assert.equal(await statusOf(booking.id), 'active');
+});
+
+test('AC-25 a student cancels their own booking: 204, marked cancelled, the place is available again', async () => {
+  const session = await t.newSession({ capacity: 1 });
+  const student = await t.newSignedInStudent();
+  const { booking } = await (await book(student, session.id)).json();
+
+  const response = await cancel(student, booking.id);
+
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), '');
+  assert.equal(await statusOf(booking.id), 'cancelled');
+  const mine = (await (await t.request('GET', '/api/bookings', { cookie: student.cookie })).json()).bookings;
+  assert.equal(mine.find((b) => b.id === booking.id).status, 'cancelled', 'the list shows it as cancelled');
+  assert.equal((await book(await t.newSignedInStudent(), session.id)).status, 201, 'someone else can take the place');
+});
+
+test('AC-25 cancelling the same booking twice is refused with 409', async () => {
+  const student = await t.newSignedInStudent();
+  const { booking } = await (await book(student, (await t.newSession()).id)).json();
+  assert.equal((await cancel(student, booking.id)).status, 204);
+
+  const response = await cancel(student, booking.id);
+
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, 'AlreadyCancelledError');
+});
+
+test('AC-26 cancelling another student\'s booking is refused with 403 and that booking stays active', async () => {
+  const owner = await t.newSignedInStudent();
+  const other = await t.newSignedInStudent();
+  const { booking } = await (await book(owner, (await t.newSession()).id)).json();
+
+  const response = await cancel(other, booking.id);
+
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'NotYourBookingError');
+  assert.equal(await statusOf(booking.id), 'active');
+});
+
+test('AC-9 cancelling an unknown booking is 404, and an invalid booking id is 400', async () => {
+  const student = await t.newSignedInStudent();
+  const unknown = await cancel(student, 2147483647);
+  assert.equal(unknown.status, 404);
+  assert.equal((await unknown.json()).code, 'NotFoundError');
+  for (const id of ['abc', '1.5', '-1', '0', '99999999999']) {
+    assert.equal((await cancel(student, id)).status, 400, id);
+  }
+});
+
+test('AC-28 cancelling a booking for a session that has started is refused with 400 and it stays active', async () => {
+  const student = await t.newSignedInStudent();
+  const session = await t.newSession({ daysFromToday: -1 });
+  const bookingId = (await t.pool.query(
+    'INSERT INTO bookings (user_id, lab_session_id) VALUES ($1, $2) RETURNING id', [student.id, session.id]
+  )).rows[0].id; // inserted directly: the API would refuse to book a started session
+
+  const response = await cancel(student, bookingId);
+
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.code, 'CancelAfterStartError');
+  assert.match(body.error, /can no longer be cancelled/);
+  assert.equal(await statusOf(bookingId), 'active');
+});

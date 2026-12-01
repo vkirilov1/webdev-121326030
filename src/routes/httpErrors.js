@@ -1,10 +1,11 @@
 'use strict';
 
-const { ValidationError, NotFoundError, ConflictError } = require('../services/errors');
+const { ValidationError, NotFoundError, ForbiddenError, ConflictError } = require('../services/errors');
 
 // The one place that turns a service error into an HTTP status. Services know nothing about HTTP.
 function statusFor(err) {
   if (err instanceof ValidationError) return 400;
+  if (err instanceof ForbiddenError) return 403;
   if (err instanceof NotFoundError) return 404;
   if (err instanceof ConflictError) return 409;
   return null;

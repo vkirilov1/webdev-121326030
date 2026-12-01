@@ -9,14 +9,17 @@ const {
   AlreadyBookedError,
   TooManyBookingsError,
   SessionFullError,
+  CancelAfterStartError,
+  NotYourBookingError,
+  AlreadyCancelledError,
 } = require('./errors');
 
 const MAX_UPCOMING_BOOKINGS = 3;
 const MAX_ID = 2147483647; // PostgreSQL INTEGER
 
-function validateId(value) {
+function validateId(value, field) {
   if (!Number.isInteger(value) || value < 1 || value > MAX_ID) {
-    throw new ValidationError('labSessionId must be a positive whole number.');
+    throw new ValidationError(`${field} must be a positive whole number.`);
   }
 }
 
@@ -26,7 +29,7 @@ function validateId(value) {
 // booking for the same student or the same session can run its checks, so the counts below
 // cannot change between the check and the insert (AC-24).
 async function createBooking(userId, labSessionId) {
-  validateId(labSessionId);
+  validateId(labSessionId, 'labSessionId');
 
   return withTransaction(async (client) => {
     const student = await bookingData.lockStudent(client, userId);
@@ -57,6 +60,23 @@ async function createBooking(userId, labSessionId) {
   });
 }
 
+// Cancels a student's own active booking (AC-25, AC-26, AC-28). The booking's row is locked
+// first, so two cancellations of the same booking cannot both succeed. The order of the checks
+// decides the status: unknown id 404, someone else's booking 403, already cancelled 409,
+// session already started 400.
+async function cancelBooking(userId, bookingId) {
+  validateId(bookingId, 'bookingId');
+
+  return withTransaction(async (client) => {
+    const booking = await bookingData.lockBooking(client, bookingId);
+    if (!booking) throw new NotFoundError(`There is no booking with id ${bookingId}.`);
+    if (booking.user_id !== userId) throw new NotYourBookingError();
+    if (booking.status === 'cancelled') throw new AlreadyCancelledError(booking.name);
+    if (booking.has_started) throw new CancelAfterStartError(booking.name);
+    await bookingData.markCancelled(client, bookingId);
+  });
+}
+
 // Only the student's own bookings (AC-10): the user id comes from the session, never from the request.
 async function listMyBookings(userId) {
   const rows = await bookingData.listForStudent(userId);
@@ -73,4 +93,4 @@ async function listMyBookings(userId) {
   }));
 }
 
-module.exports = { createBooking, listMyBookings, MAX_UPCOMING_BOOKINGS };
+module.exports = { createBooking, cancelBooking, listMyBookings, MAX_UPCOMING_BOOKINGS };
