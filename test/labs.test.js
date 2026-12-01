@@ -90,7 +90,12 @@ test('AC-15 after signing in, /labs lists the three seeded sessions with name, d
     assert.equal(lab.date, date);
     assert.equal(lab.startTime, start);
     assert.equal(lab.endTime, end);
-    assert.equal(lab.availablePlaces, capacity);
+    // Since Slice 2, places are capacity minus active bookings, so anyone may have booked a seeded session.
+    const taken = await pool.query(
+      "SELECT count(*)::int AS n FROM bookings WHERE lab_session_id = $1 AND status = 'active'",
+      [lab.id]
+    );
+    assert.equal(lab.availablePlaces, capacity - taken.rows[0].n);
   }
 });
 

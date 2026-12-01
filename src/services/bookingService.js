@@ -57,4 +57,20 @@ async function createBooking(userId, labSessionId) {
   });
 }
 
-module.exports = { createBooking, MAX_UPCOMING_BOOKINGS };
+// Only the student's own bookings (AC-10): the user id comes from the session, never from the request.
+async function listMyBookings(userId) {
+  const rows = await bookingData.listForStudent(userId);
+  return rows.map((row) => ({
+    id: row.id,
+    labSessionId: row.lab_session_id,
+    labSessionName: row.name,
+    date: row.date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    status: row.status,
+    createdAt: row.created_at,
+    cancelledAt: row.cancelled_at,
+  }));
+}
+
+module.exports = { createBooking, listMyBookings, MAX_UPCOMING_BOOKINGS };

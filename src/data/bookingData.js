@@ -1,7 +1,9 @@
 'use strict';
 
-// Every function takes the transaction's client, so the locks taken here hold
-// until the service's transaction commits or rolls back.
+const pool = require('./db');
+
+// The functions that take a client run inside the service's transaction, so the locks
+// taken here hold until that transaction commits or rolls back.
 
 // Locks the student's row, so two bookings by the same student run one after the other.
 async function lockStudent(client, userId) {
@@ -62,7 +64,30 @@ async function insert(client, userId, labSessionId) {
   return result.rows[0];
 }
 
+// A student's own bookings, active and cancelled, with the session they belong to.
+// Read-only, so it needs no transaction.
+async function listForStudent(userId) {
+  const result = await pool.query(
+    `SELECT b.id,
+            b.lab_session_id,
+            s.name,
+            to_char(s.session_date, 'YYYY-MM-DD') AS date,
+            to_char(s.start_time, 'HH24:MI') AS start_time,
+            to_char(s.end_time, 'HH24:MI') AS end_time,
+            b.status,
+            b.created_at,
+            b.cancelled_at
+       FROM bookings b
+       JOIN lab_sessions s ON s.id = b.lab_session_id
+      WHERE b.user_id = $1
+      ORDER BY s.session_date, s.start_time, b.id`,
+    [userId]
+  );
+  return result.rows;
+}
+
 module.exports = {
+  listForStudent,
   lockStudent,
   lockSession,
   countActiveForSession,
