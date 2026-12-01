@@ -19,6 +19,7 @@ const {
   CancelAfterStartError,
   ForbiddenError,
   NotYourBookingError,
+  StudentsOnlyError,
   AlreadyCancelledError,
 } = require('../src/services/errors');
 
@@ -348,4 +349,20 @@ test('AC-20 "started" is judged in Sofia time: the database clock runs in Europe
   );
   assert.equal(result.rows[0].tz, 'Europe/Sofia');
   assert.equal(result.rows[0].sofia, true);
+});
+
+test('AC-38 an administrator cannot book a lab session: StudentsOnlyError, and nothing is saved', async () => {
+  const result = await pool.query(
+    "INSERT INTO users (email, password_hash, role) VALUES ($1, 'not-used', 'admin') RETURNING id",
+    [`booking-admin-${RUN}-${crypto.randomUUID()}@example.com`]
+  );
+  userIds.push(result.rows[0].id);
+  const session = await newSession();
+
+  const err = await bookingService.createBooking(result.rows[0].id, session.id).catch((e) => e);
+
+  assert.ok(err instanceof StudentsOnlyError);
+  assert.ok(err instanceof ForbiddenError);
+  assert.equal(err.message, 'Only students can book lab sessions.');
+  assert.equal(await activeBookings({ sessionId: session.id }), 0);
 });

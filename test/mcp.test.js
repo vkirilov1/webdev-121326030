@@ -137,6 +137,20 @@ test('AC-33 get_student_bookings returns only the token user\'s bookings, and ca
   assert.equal(row.rows[0].status, 'cancelled');
 });
 
+test('AC-38 an MCP client signed in as an administrator cannot book either: the same service rule applies', async () => {
+  const admin = await t.newStudent('admin');
+  const { token } = await authService.login(admin.email, 'correct horse battery');
+  const tools = createProjectTools({ services, token });
+  const session = await t.newSession();
+
+  const result = await call(tools, 'create_lab_booking', { labSessionId: session.id });
+
+  assert.equal(result.isError, true);
+  assert.equal(result.text, 'Only students can book lab sessions.');
+  const saved = await t.pool.query('SELECT count(*)::int AS n FROM bookings WHERE lab_session_id = $1', [session.id]);
+  assert.equal(saved.rows[0].n, 0);
+});
+
 test('AC-33 an unexpected failure is a tool error with a general message; details go to stderr only', async () => {
   const broken = {
     ...services,

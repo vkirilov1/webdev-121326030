@@ -55,6 +55,14 @@ class NotYourBookingError extends ForbiddenError {
   }
 }
 
+// Booking is what students do; an administrator manages sessions and does not take places.
+class StudentsOnlyError extends ForbiddenError {
+  constructor() {
+    super('Only students can book lab sessions.');
+    this.name = 'StudentsOnlyError';
+  }
+}
+
 // The request clashes with the current state of the data.
 class ConflictError extends Error {
   constructor(message) {
@@ -91,6 +99,20 @@ class AlreadyCancelledError extends ConflictError {
   }
 }
 
+class DuplicateSessionError extends ConflictError {
+  constructor(name, date, startTime) {
+    super(`There is already a session called ${name} on ${date} at ${startTime}.`);
+    this.name = 'DuplicateSessionError';
+  }
+}
+
+class CapacityBelowBookingsError extends ConflictError {
+  constructor(sessionName, active) {
+    super(`${sessionName} already has ${active} active bookings, so its capacity cannot be lower than ${active}.`);
+    this.name = 'CapacityBelowBookingsError';
+  }
+}
+
 module.exports = {
   ValidationError,
   InvalidCredentialsError,
@@ -99,9 +121,12 @@ module.exports = {
   CancelAfterStartError,
   ForbiddenError,
   NotYourBookingError,
+  StudentsOnlyError,
   ConflictError,
   AlreadyBookedError,
   TooManyBookingsError,
   SessionFullError,
   AlreadyCancelledError,
+  DuplicateSessionError,
+  CapacityBelowBookingsError,
 };

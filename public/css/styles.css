@@ -105,3 +105,11 @@ button:disabled { color: #555; background: #d9dce1; border-color: #d9dce1; curso
 .suggest .labs { margin-top: 1rem; }
 .hint { margin: 1rem 0 0; color: #555; font-size: 0.95rem; }
 .reason { margin: 0 0 1rem; color: #333; font-style: italic; }
+
+.nav a[hidden] { display: none; }
+.session-form label { margin-top: 0.75rem; }
+.session-form .fields { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
+.actions button { width: auto; flex: 1 1 auto; margin-top: 0.75rem; padding: 0.5rem 1rem; }
+button.danger { color: #b00020; background: #fff; border: 1px solid #b00020; }
+button.danger:hover { background: #fdecec; }

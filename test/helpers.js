@@ -19,12 +19,12 @@ async function startTestApp(appOptions = {}) {
   const userIds = [];
   const sessionIds = [];
 
-  async function newStudent() {
+  async function newStudent(role = 'student') {
     const email = `api-${crypto.randomUUID()}@example.com`;
     const hash = await bcrypt.hash(PASSWORD, 4);
     const result = await pool.query(
-      "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'student') RETURNING id",
-      [email, hash]
+      'INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id',
+      [email, hash, role]
     );
     userIds.push(result.rows[0].id);
     return { id: result.rows[0].id, email };
@@ -44,6 +44,16 @@ async function startTestApp(appOptions = {}) {
   async function newSignedInStudent() {
     const student = await newStudent();
     return { ...student, cookie: await signIn(student) };
+  }
+
+  async function newSignedInAdmin() {
+    const admin = await newStudent('admin');
+    return { ...admin, cookie: await signIn(admin) };
+  }
+
+  // A session the test created some other way (for example through the admin API), so cleanup removes it.
+  function track(sessionId) {
+    sessionIds.push(sessionId);
   }
 
   // daysFromToday: positive is upcoming, negative has already started.
@@ -78,7 +88,7 @@ async function startTestApp(appOptions = {}) {
     if (!keepPool) await pool.end();
   }
 
-  return { base, pool, newStudent, signIn, newSignedInStudent, newSession, request, cleanup };
+  return { base, pool, newStudent, signIn, newSignedInStudent, newSignedInAdmin, track, newSession, request, cleanup };
 }
 
 module.exports = { startTestApp };

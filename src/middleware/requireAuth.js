@@ -46,4 +46,37 @@ const requireAuth = guard((res) => res.status(401).json({ error: 'Please sign in
 // For pages: redirect to /login, before any page content is sent.
 const requireAuthPage = guard((res) => res.redirect('/login'));
 
-module.exports = { requireAuth, requireAuthPage, setSessionCookie, clearSessionCookie, COOKIE_NAME };
+// Goes after requireAuth / requireAuthPage, which set req.user. The role comes from the users
+// table through the session, never from the request, so a student cannot claim to be an admin.
+function isAdmin(req) {
+  return Boolean(req.user && req.user.role === 'admin');
+}
+
+// For admin API routes: 403 JSON for a signed-in user who is not an admin.
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req)) return res.status(403).json({ error: 'Only administrators can manage lab sessions.' });
+  return next();
+}
+
+// For the admin page: a student is sent back to the lab list.
+function requireAdminPage(req, res, next) {
+  if (!isAdmin(req)) return res.redirect('/labs');
+  return next();
+}
+
+// For student-only pages (My bookings): an administrator is sent to the lab list.
+function requireStudentPage(req, res, next) {
+  if (isAdmin(req)) return res.redirect('/labs');
+  return next();
+}
+
+module.exports = {
+  requireStudentPage,
+  requireAuth,
+  requireAuthPage,
+  requireAdmin,
+  requireAdminPage,
+  setSessionCookie,
+  clearSessionCookie,
+  COOKIE_NAME,
+};

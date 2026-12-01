@@ -16,7 +16,8 @@ Lab Booking is a web application that allows students to browse available labora
 - Model feature: `GEMINI_API_KEY` (and optional `MODEL_NAME`) in `.env`. Without a key the suggestions use the keyword fallback. Tests never call the model: they pass a fake client.
 - First time in a codespace: `cp .env.example .env`, then `npm run setup` (starts Postgres in Docker, creates the tables, seeds the demo data). The scripts read `DATABASE_URL` from `.env`; `.env` is git-ignored and the local password is a throwaway.
 - Database: `npm run db:up` / `npm run db:down` (start / stop the container; data survives in a Docker volume), `npm run db:migrate` (applies only migrations that have not run yet; never edit one that has), `npm run db:seed` (safe to repeat).
-- The seed creates `student@example.com` and prints a random password once; set `SEED_STUDENT_PASSWORD` in `.env` to choose your own. To get a new password, delete that user row and seed again.
+- The seed creates `student@example.com` and `admin@example.com` and prints a random password for each once; set `SEED_STUDENT_PASSWORD` / `SEED_ADMIN_PASSWORD` in `.env` to choose your own. To get a new password, delete that user row and seed again. Admins manage lab sessions at /admin.
+- CI (.github/workflows/ci.yml) starts a PostgreSQL 16 service container for the test and coverage jobs; the tests migrate the empty database themselves and never need `.env`.
 - `npm test` and `npm run coverage` need the database running (`npm run db:up`); they run migrations themselves, use their own throwaway users and run one test file at a time.
 - Sessions: random token in an HttpOnly cookie (`sid`), stored hashed in the `sessions` table; 7 days idle, 30 days absolute.
 

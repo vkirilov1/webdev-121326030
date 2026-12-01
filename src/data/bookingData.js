@@ -7,7 +7,7 @@ const pool = require('./db');
 
 // Locks the student's row, so two bookings by the same student run one after the other.
 async function lockStudent(client, userId) {
-  const result = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+  const result = await client.query('SELECT id, role FROM users WHERE id = $1 FOR UPDATE', [userId]);
   return result.rows[0] || null;
 }
 

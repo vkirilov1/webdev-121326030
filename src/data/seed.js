@@ -1,7 +1,7 @@
 'use strict';
 
-// Inserts the three demo laboratory sessions and one demo student. Safe to run more than once.
-// The student's password is SEED_STUDENT_PASSWORD if set, otherwise a random one printed once.
+// Inserts the demo laboratory sessions, one demo student and one demo admin. Safe to run more
+// than once. Passwords: SEED_STUDENT_PASSWORD / SEED_ADMIN_PASSWORD if set, otherwise random, printed once.
 
 const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
@@ -16,6 +16,7 @@ const SESSIONS = [
 ];
 
 const STUDENT_EMAIL = 'student@example.com';
+const ADMIN_EMAIL = 'admin@example.com';
 
 async function seedSessions() {
   for (const row of SESSIONS) {
@@ -28,20 +29,27 @@ async function seedSessions() {
   }
 }
 
-async function seed() {
-  await seedSessions();
-
-  const password = process.env.SEED_STUDENT_PASSWORD || crypto.randomBytes(9).toString('base64url');
+// Creates the account once; an existing account keeps its password. The password comes from
+// envName in .env, or is random and printed once.
+async function seedUser(email, role, envName) {
+  const fromEnv = process.env[envName];
+  const password = fromEnv || crypto.randomBytes(9).toString('base64url');
   const hash = await bcrypt.hash(password, 10);
   const inserted = await pool.query(
     `INSERT INTO users (email, password_hash, role)
-     VALUES ($1, $2, 'student')
+     VALUES ($1, $2, $3)
      ON CONFLICT (email) DO NOTHING`,
-    [STUDENT_EMAIL, hash]
+    [email, hash, role]
   );
-  if (inserted.rowCount > 0 && !process.env.SEED_STUDENT_PASSWORD) {
-    console.log(`Seeded student ${STUDENT_EMAIL} with password: ${password}`);
+  if (inserted.rowCount > 0 && !fromEnv) {
+    console.log(`Seeded ${role} ${email} with password: ${password}`);
   }
+}
+
+async function seed() {
+  await seedSessions();
+  await seedUser(STUDENT_EMAIL, 'student', 'SEED_STUDENT_PASSWORD');
+  await seedUser(ADMIN_EMAIL, 'admin', 'SEED_ADMIN_PASSWORD');
 }
 
 if (require.main === module) {

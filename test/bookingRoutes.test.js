@@ -282,3 +282,16 @@ test('AC-28 cancelling a booking for a session that has started is refused with 
   assert.match(body.error, /can no longer be cancelled/);
   assert.equal(await statusOf(bookingId), 'active');
 });
+
+test('AC-38 an administrator who tries to book is refused with 403 and nothing is saved', async () => {
+  const admin = await t.newSignedInAdmin();
+  const session = await t.newSession();
+
+  const response = await book(admin, session.id);
+
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.code, 'StudentsOnlyError');
+  assert.equal(body.error, 'Only students can book lab sessions.');
+  assert.equal(await activeBookings({ sessionId: session.id }), 0);
+});

@@ -135,6 +135,12 @@ Where the code does not match this layering:
 - [AC-33] An MCP client running with a valid MCP_TOKEN can list sessions, see one session and its availability, see only the token user's bookings, and book and cancel as that user; the same rules and messages as the website apply.
 - [AC-34] An MCP tool call without a valid MCP_TOKEN is refused with a tool error saying the caller is not signed in, and nothing is read or saved.
 
+### Slice 4: administrators manage lab sessions
+- [AC-35] A student who tries to create, edit or delete a lab session is refused with 403, and a visitor who is not signed in with 401; nothing changes. Opening /admin sends a visitor to /login and a student back to /labs.
+- [AC-36] Session details with an empty or over-long name, a date that is not a real date or is before today, a time that is not HH:MM, an end time not after the start time, or a capacity outside 1 to 500 are refused with 400 and a message naming the problem; nothing is stored.
+- [AC-37] A session with the same name, date and start time as another is refused with 409, and an edit that would set the capacity below the session's active bookings is refused with 409 and leaves it unchanged.
+- [AC-38] An administrator cannot book a lab session: through the website, the API or an MCP tool the booking is refused with 403 ("Only students can book lab sessions.") and nothing is saved. The administrator's screens show the lab list without Book buttons or the suggestion box, and no My bookings link; opening /bookings sends them to /labs.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -149,9 +155,9 @@ Where the code does not match this layering:
 | AC-8 | test/bookingService.test.js, test/bookingRoutes.test.js: simultaneous bookings never exceed capacity |
 | AC-9 | test/bookingPages.test.js, test/bookingService.test.js, test/bookingRoutes.test.js: cancellation message, row marked cancelled |
 | AC-10 | test/bookingRoutes.test.js, test/bookingPages.test.js: a student sees only their own bookings |
-| AC-11 | not built yet (admin create) |
-| AC-12 | not built yet (admin edit) |
-| AC-13 | not built yet (admin delete) |
+| AC-11 | test/adminLabs.test.js: an admin creates a session, students see it, the row is stored |
+| AC-12 | test/adminLabs.test.js: an admin edits a session, the booking page shows it, the change is stored |
+| AC-13 | test/adminLabs.test.js: an admin deletes a session, it is gone from the list and the database |
 | AC-14 | test/labs.test.js: /labs redirects to /login without signing in |
 | AC-15 | test/labs.test.js: the seeded sessions with name, date, time slot and places |
 | AC-16 | test/labs.test.js: a deleted session is gone on the next load |
@@ -173,6 +179,10 @@ Where the code does not match this layering:
 | AC-32 | test/recommendService.test.js, test/recommendationRoutes.test.js: 401 and 400 |
 | AC-33 | test/mcp.test.js: tools act as the token's user with the same rules |
 | AC-34 | test/mcp.test.js: no valid token, no tool |
+| AC-35 | test/adminLabs.test.js: students 403, visitors 401, /admin redirects |
+| AC-36 | test/adminLabs.test.js, test/labService.test.js: invalid details 400 |
+| AC-37 | test/adminLabs.test.js, test/labService.test.js: duplicates and capacity below bookings 409 |
+| AC-38 | test/bookingService.test.js, test/bookingRoutes.test.js, test/mcp.test.js, test/adminLabs.test.js: admins cannot book, and their screens offer no booking |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -190,4 +200,8 @@ Slice 3 (model suggestions and MCP)
 - Passed: AC-29 to AC-34. The model only ranks real bookable sessions and never books; with no key, a timeout, a rate limit or a bad answer the keyword fallback answers. The MCP tools act as the MCP_TOKEN user through the same services, with the same messages.
 - Missed: none in the tests; by hand the model first failed (404, the 2.5 models are closed to new keys) and showed how quietly a fallback hides a broken model, which is why the log now carries the provider's reason.
 - Changed: the model is Gemini (`gemini-3.5-flash-lite`), not "GitHub Copilot-selected"; `get_lab_details` describes what the database holds (no location or description); a sixth tool, `cancel_lab_booking`, was added.
-- Not built yet: registration (AC-2), the admin screens (AC-11 to AC-13), the Lab Details screen and Google sign-in listed under UI and Auth.
+
+Slice 4 (administration) and CI
+- Passed: AC-11 to AC-13 and AC-35 to AC-37. The admin check is middleware on the routes (`requireAdmin`), with the role read from the database through the session; removing it from one route fails the 403 test. CI now runs the tests against a PostgreSQL service container; rehearsed locally on an empty database without .env, all four jobs pass.
+- Missed: the first version let an administrator book sessions like a student and showed them My bookings; the spec never said who may book. Found by hand in review.
+- Changed: added AC-38 (booking is for students only, enforced in the booking service so the website, API and MCP tools all refuse an admin). AC-13 is a hard delete that removes the session's bookings with it (the spec allowed deletion or an inactive status); AC-35 to AC-37 were added for the refusals the original criteria did not cover. A seeded admin account, admin@example.com, was added.

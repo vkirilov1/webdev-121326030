@@ -78,3 +78,4 @@ document.getElementById('sign-out').addEventListener('click', async () => {
 });
 
 loadBookings();
+applyRole();

@@ -27,6 +27,7 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: plan review before any code; the rule test shown failing before the service exists; npm test green before each commit; the migration applied to an empty database; a permission prompt for every always-ask action
 - Went wrong: step 2's transaction helper released row locks on errors, but a failed ROLLBACK put a broken connection back in the pool, and a stuck lock could block bookings forever. Fixed: the broken connection is destroyed, lock_timeout 5 s and statement_timeout 10 s apply, proven by test/transaction.test.js.
 - Changed by hand: set the database session time zone to Europe/Sofia in src/data/db.js ("started" was judged in UTC, two hours late); added Computer Lab D and E to the seed data.
+- Changed evidence: step 3 changed the AC-15 test in test/labs.test.js, which expected every seeded session to show its full capacity; since bookings exist it expects capacity minus active bookings. Listed so nobody mistakes it for a test bent to pass.
 - Changed in review: added AC-28 (no cancelling once the session has started) after step 4; AC-8 named in the two concurrency tests; step 5 kept the page logic in public/js/ui.js so Node tests can check it without a browser dependency.
 
 Plan
@@ -47,3 +48,12 @@ Plan
   - The fix seemed not to apply: `.vscode/settings.json` (`python.terminal.useEnvFile`) had copied the old .env into the terminal, and Node's --env-file never overrides a variable that is already set. A new terminal fixed it.
   - Copilot said "not signed in": its MCP server processes had started before MCP_TOKEN was saved in .env, and they read .env once. Restarting the server in VS Code fixed it.
 - Changed by hand: capped the suggestion textarea's height (`min-height: 100px; max-height: 300px`) in public/labs.html, so it cannot grow without limit; put `$MCP_TOKEN` back into .gemini/settings.json in place of the pasted token.
+
+## 2026-12-02 · Slice 4: administrators manage lab sessions, and CI with PostgreSQL
+- Goal: AC-11 to AC-13 (admin create, edit, delete) with AC-35 to AC-37 for the refusals; then a CI run that is green on GitHub, which until now had no database
+- Delegated: authorization middleware, service rules, routes, /admin page, admin seed account, tests, the CI service container, SPEC.md, AGENTS.md
+- Autonomy: one prompt; the authorization change in src/middleware/requireAuth.js, the package of CI changes and .github/ went through permission prompts; I had asked for both in the prompt
+- Checkpoints: removing `requireAdmin` from one route fails the 403 test; removing the capacity rule fails its 409 test; CI rehearsed locally on a brand-new empty database with no .env (test, coverage, MCP and spec jobs all pass); `node checks/ex3.mjs` 18/18
+- Decisions: hard delete (the bookings go with the session, and the admin is warned how many); capacity may not drop below active bookings, checked under the same row lock bookings take; a new session may not be dated before today; DELETE answers 200 with what was removed instead of 204
+- Went wrong: an administrator could book lab sessions and had a "My bookings" page, because the booking service checked only that the account existed, not its role, and neither the spec nor the plan said who may book. Caught in review: booking is a student's job. Fixed with AC-38: `createBooking` refuses any non-student with 403 (StudentsOnlyError), which covers the website, the API and the MCP tools at once (removing that one line fails all three AC-38 tests); the admin sees the lab list without Book buttons or suggestions, has no My bookings link, and /bookings redirects them to /labs.
+- Changed by hand: nothing

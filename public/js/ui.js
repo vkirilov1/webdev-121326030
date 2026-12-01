@@ -58,6 +58,54 @@ function validateSuggestRequest(text) {
   return '';
 }
 
+// ---- admin ---------------------------------------------------------------------
+
+// The server's rules, checked first in the browser so the admin gets an answer at once.
+// The server checks again: this only saves a round trip.
+function validateSessionForm({ name, date, startTime, endTime, capacity }) {
+  if (!name || !name.trim()) return 'Enter a name.';
+  if (name.trim().length > 100) return 'Keep the name under 100 characters.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return 'Choose a date.';
+  if (!/^\d{2}:\d{2}$/.test(startTime || '') || !/^\d{2}:\d{2}$/.test(endTime || '')) return 'Choose a start and an end time.';
+  if (endTime <= startTime) return 'The end time must be after the start time.';
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) return 'Places must be a whole number from 1 to 500.';
+  return '';
+}
+
+function sessionSavedMessage(lab, edited) {
+  return `${edited ? 'Saved' : 'Created'} ${lab.name} on ${slot(lab)} with ${lab.capacity} places.`;
+}
+
+function deleteQuestion(lab) {
+  const booked = lab.capacity - lab.availablePlaces;
+  const warning = booked > 0 ? ` Its ${booked} active booking${booked === 1 ? '' : 's'} will be removed too.` : '';
+  return `Delete ${lab.name} on ${lab.date}?${warning} This cannot be undone.`;
+}
+
+function deletedMessage(deleted) {
+  const bookings = deleted.removedBookings;
+  return `Deleted ${deleted.name}${bookings > 0 ? ` and its ${bookings} active booking${bookings === 1 ? '' : 's'}` : ''}.`;
+}
+
+// Booking is for students (AC-38). If the user could not be loaded, the student view is shown:
+// the server refuses an admin's booking anyway, so this only decides what is offered.
+function canBook(user) {
+  return !user || user.role === 'student';
+}
+
+// Browser only. Asks who is signed in and fits the nav to the role: an admin sees Admin and
+// not My bookings. Resolves to the user, or null if it could not be loaded.
+async function applyRole() {
+  const result = await callApi('GET', '/api/auth/me');
+  const user = result.ok ? result.data.user : null;
+  const admin = Boolean(user && user.role === 'admin');
+  const adminLink = document.getElementById('admin-link');
+  const bookingsLink = document.getElementById('my-bookings-link');
+  if (adminLink) adminLink.hidden = !admin;
+  if (bookingsLink) bookingsLink.hidden = admin;
+  return user;
+}
+
 // Browser only. Resolves to { ok, data } or { ok: false, message }; a 401 goes to /login.
 async function callApi(method, path, body) {
   let response;
@@ -95,5 +143,6 @@ if (typeof module !== 'undefined') {
   module.exports = {
     describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
+    validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook,
   };
 }

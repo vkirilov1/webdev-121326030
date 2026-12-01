@@ -12,6 +12,7 @@ const {
   CancelAfterStartError,
   NotYourBookingError,
   AlreadyCancelledError,
+  StudentsOnlyError,
 } = require('./errors');
 
 const MAX_UPCOMING_BOOKINGS = 3;
@@ -27,6 +28,7 @@ async function createBooking(userId, labSessionId) {
   return withTransaction(async (client) => {
     const student = await bookingData.lockStudent(client, userId);
     if (!student) throw new NotFoundError('Your account no longer exists.');
+    if (student.role !== 'student') throw new StudentsOnlyError(); // AC-38: admins manage, they do not book
 
     const session = await bookingData.lockSession(client, labSessionId);
     if (!session) throw new NotFoundError(`There is no lab session with id ${labSessionId}.`);

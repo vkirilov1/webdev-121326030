@@ -9,6 +9,25 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A throwaway PostgreSQL 16 (the version docker-compose.yml uses) next to the runner.
+    # The tests create their tables with the migrations and their own users and sessions,
+    # so it starts empty. The password only exists inside this job: it is not a secret.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: labbooking
+          POSTGRES_DB: labbooking
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d labbooking"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://postgres:labbooking@localhost:5432/labbooking
     steps:
       - uses: actions/checkout@v4
 
@@ -68,6 +87,25 @@ jobs:
   # cannot find the code somebody looked at badly.
   coverage:
     runs-on: ubuntu-latest
+    # A throwaway PostgreSQL 16 (the version docker-compose.yml uses) next to the runner.
+    # The tests create their tables with the migrations and their own users and sessions,
+    # so it starts empty. The password only exists inside this job: it is not a secret.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: labbooking
+          POSTGRES_DB: labbooking
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d labbooking"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://postgres:labbooking@localhost:5432/labbooking
     steps:
       - uses: actions/checkout@v4
 

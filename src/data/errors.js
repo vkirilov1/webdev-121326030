@@ -12,10 +12,30 @@ class DatabaseBusyError extends Error {
   }
 }
 
+// A row would break a UNIQUE constraint (23505), for example two lab sessions with the same
+// name, date and start time. constraint names which one.
+class DuplicateRowError extends Error {
+  constructor(cause) {
+    super('A row with the same unique values already exists.', { cause });
+    this.name = 'DuplicateRowError';
+    this.constraint = cause.constraint;
+  }
+}
+
+// Runs a query and turns a unique violation into DuplicateRowError.
+async function guardUnique(run) {
+  try {
+    return await run();
+  } catch (err) {
+    if (err.code === '23505') throw new DuplicateRowError(err);
+    throw err;
+  }
+}
+
 const BUSY_CODES = new Set(['55P03', '57014']);
 
 function translate(err) {
   return BUSY_CODES.has(err.code) ? new DatabaseBusyError(err) : err;
 }
 
-module.exports = { DatabaseBusyError, translate };
+module.exports = { DatabaseBusyError, DuplicateRowError, guardUnique, translate };

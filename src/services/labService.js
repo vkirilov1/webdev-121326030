@@ -1,8 +1,20 @@
 'use strict';
 
 const labData = require('../data/labData');
+const { withTransaction } = require('../data/transaction');
+const { DuplicateRowError } = require('../data/errors');
 const { validateId } = require('./validate');
-const { NotFoundError } = require('./errors');
+const {
+  ValidationError,
+  NotFoundError,
+  DuplicateSessionError,
+  CapacityBelowBookingsError,
+} = require('./errors');
+
+const MAX_NAME_LENGTH = 100;
+const MAX_CAPACITY = 500;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function toLab(session) {
   return {
@@ -37,4 +49,79 @@ function isBookable(lab) {
   return !lab.hasStarted && lab.availablePlaces > 0;
 }
 
-module.exports = { listLabs, getLab, isBookable };
+// ---- administration (routes allow these for admins only) ------------------------
+
+function todayInSofia(now) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(now);
+}
+
+function isCalendarDate(text) {
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+// The same checks the database makes (non-empty name, end after start, capacity above 0),
+// made first so the admin gets a message naming the field instead of a 500.
+function validateSessionInput(input) {
+  if (!input || typeof input !== 'object') throw new ValidationError('Send the session as a JSON object.');
+  const { name, date, startTime, endTime, capacity } = input;
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_NAME_LENGTH) {
+    throw new ValidationError(`name is required, at most ${MAX_NAME_LENGTH} characters.`);
+  }
+  if (typeof date !== 'string' || !DATE.test(date) || !isCalendarDate(date)) {
+    throw new ValidationError('date must be a real date in the form YYYY-MM-DD.');
+  }
+  for (const [field, value] of [['startTime', startTime], ['endTime', endTime]]) {
+    if (typeof value !== 'string' || !TIME.test(value)) throw new ValidationError(`${field} must be a time in the form HH:MM.`);
+  }
+  if (endTime <= startTime) throw new ValidationError('endTime must be after startTime.');
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
+    throw new ValidationError(`capacity must be a whole number from 1 to ${MAX_CAPACITY}.`);
+  }
+  return { name: name.trim(), date, startTime, endTime, capacity };
+}
+
+async function rejectDuplicate(input, run) {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof DuplicateRowError) throw new DuplicateSessionError(input.name, input.date, input.startTime);
+    throw err;
+  }
+}
+
+// AC-11. A new session must not start on a day that is already over.
+async function createLab(rawInput, { now = new Date() } = {}) {
+  const input = validateSessionInput(rawInput);
+  if (input.date < todayInSofia(now)) throw new ValidationError('date cannot be in the past.');
+  const id = await rejectDuplicate(input, () => labData.createSession(input));
+  return getLab(id);
+}
+
+// AC-12. Capacity may not drop below the active bookings; the session row is locked, so a
+// booking cannot slip in between the count and the change.
+async function updateLab(labSessionId, rawInput) {
+  validateId(labSessionId, 'labSessionId');
+  const input = validateSessionInput(rawInput);
+  await withTransaction(async (client) => {
+    const session = await labData.lockSessionWithBookings(client, labSessionId);
+    if (!session) throw new NotFoundError(`There is no lab session with id ${labSessionId}.`);
+    if (input.capacity < session.active) throw new CapacityBelowBookingsError(session.name, session.active);
+    await rejectDuplicate(input, () => labData.updateSession(client, labSessionId, input));
+  });
+  return getLab(labSessionId);
+}
+
+// AC-13. A hard delete: the session and its bookings are removed. Returns how many active
+// bookings went with it, so the admin sees what the delete did.
+async function deleteLab(labSessionId) {
+  validateId(labSessionId, 'labSessionId');
+  return withTransaction(async (client) => {
+    const session = await labData.lockSessionWithBookings(client, labSessionId);
+    if (!session) throw new NotFoundError(`There is no lab session with id ${labSessionId}.`);
+    await labData.deleteSession(client, labSessionId);
+    return { id: session.id, name: session.name, removedBookings: session.active };
+  });
+}
+
+module.exports = { listLabs, getLab, isBookable, createLab, updateLab, deleteLab, MAX_CAPACITY };

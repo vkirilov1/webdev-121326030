@@ -11,7 +11,8 @@
     <h1>Lab booking</h1>
     <nav class="nav">
       <a href="/labs" aria-current="page">Available laboratories</a>
-      <a href="/bookings">My bookings</a>
+      <a id="my-bookings-link" href="/bookings">My bookings</a>
+      <a id="admin-link" href="/admin" hidden>Admin</a>
       <button id="sign-out" type="button" class="secondary">Sign out</button>
     </nav>
   </header>
@@ -19,7 +20,7 @@
     <h2>Available laboratories</h2>
     <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
 
-    <section class="suggest" aria-labelledby="suggest-title">
+    <section id="suggest" class="suggest" aria-labelledby="suggest-title">
       <h3 id="suggest-title">Suggest a session for me</h3>
       <form id="suggest-form" novalidate>
         <label for="suggest-request">What suits you? For example: "chemistry, Thursday morning".</label>

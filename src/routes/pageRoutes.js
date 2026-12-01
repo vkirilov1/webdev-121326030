@@ -2,7 +2,7 @@
 
 const express = require('express');
 const path = require('node:path');
-const { requireAuthPage } = require('../middleware/requireAuth');
+const { requireAuthPage, requireAdminPage, requireStudentPage } = require('../middleware/requireAuth');
 
 const router = express.Router();
 const publicDir = path.join(__dirname, '..', '..', 'public');
@@ -16,8 +16,13 @@ router.get(['/labs', '/labs.html'], requireAuthPage, (req, res) => {
   res.sendFile(path.join(publicDir, 'labs.html'));
 });
 
-router.get(['/bookings', '/bookings.html'], requireAuthPage, (req, res) => {
+router.get(['/bookings', '/bookings.html'], requireAuthPage, requireStudentPage, (req, res) => {
   res.sendFile(path.join(publicDir, 'bookings.html'));
+});
+
+// Signed out: /login. Signed in but not an admin: back to /labs.
+router.get(['/admin', '/admin.html'], requireAuthPage, requireAdminPage, (req, res) => {
+  res.sendFile(path.join(publicDir, 'admin.html'));
 });
 
 module.exports = router;

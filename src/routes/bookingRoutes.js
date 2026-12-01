@@ -7,6 +7,7 @@ const express = require('express');
 const bookingService = require('../services/bookingService');
 const { requireAuth } = require('../middleware/requireAuth');
 const { sendServiceError } = require('./httpErrors');
+const { idParam } = require('./params');
 
 const router = express.Router();
 
@@ -34,12 +35,9 @@ router.get('/', async (req, res, next) => {
 });
 
 // DELETE /api/bookings/:id -> 204 | 400 | 401 | 403 | 404 | 409 | 503
-// Only digits become a number; anything else ("abc", "1.5", "-1") reaches the service as NaN
-// and is refused there with 400, so the rule stays in one place.
 router.delete('/:id', async (req, res, next) => {
   try {
-    const bookingId = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
-    await bookingService.cancelBooking(req.user.id, bookingId);
+    await bookingService.cancelBooking(req.user.id, idParam(req.params.id));
     res.status(204).end();
   } catch (err) {
     sendServiceError(res, err, next);

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage lab sessions - Lab booking</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Lab booking</h1>
+    <nav class="nav">
+      <a href="/labs">Available laboratories</a>
+      <a href="/admin" aria-current="page">Admin</a>
+      <button id="sign-out" type="button" class="secondary">Sign out</button>
+    </nav>
+  </header>
+  <main class="page">
+    <h2>Manage lab sessions</h2>
+    <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
+
+    <section class="suggest" aria-labelledby="form-title">
+      <h3 id="form-title">New lab session</h3>
+      <form id="session-form" class="session-form" novalidate>
+        <label for="name">Name</label>
+        <input id="name" name="name" required maxlength="100">
+        <div class="fields">
+          <div>
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" required>
+          </div>
+          <div>
+            <label for="startTime">Starts</label>
+            <input id="startTime" name="startTime" type="time" required>
+          </div>
+          <div>
+            <label for="endTime">Ends</label>
+            <input id="endTime" name="endTime" type="time" required>
+          </div>
+          <div>
+            <label for="capacity">Places</label>
+            <input id="capacity" name="capacity" type="number" min="1" max="500" step="1" required>
+          </div>
+        </div>
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button id="save" type="submit">Create session</button>
+          <button id="cancel-edit" type="button" class="secondary" hidden>Cancel editing</button>
+        </div>
+      </form>
+    </section>
+
+    <p id="status" role="status">Loading…</p>
+    <ul id="sessions" class="labs"></ul>
+  </main>
+  <script src="/js/ui.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

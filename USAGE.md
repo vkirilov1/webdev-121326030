@@ -5,5 +5,6 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | Date | Tool | Input tokens | Output tokens | Credits (if no tokens) | List-price cost |
 |---|---|---|---|---|---|
 | 2026-11-19 | Claude Code (Claude Sonnet 5.5, `claude-sonnet-5-5`) - Build Slice 1 | Current Session: 5% used | This Week: 1% | | |
+| 2026-11-19 | Claude Code (Claude Sonnet 5.5, `claude-sonnet-5-5`) - Build Slice 2,3,4 | Current Session: 30% used | This Week: 50% | | |
 
 Not Gemini: this project was built with Claude Code, so there is no Gemini `/stats` output. Claude Code reports usage through `/cost` (or `/usage`); the token counts and cost for the row above come from there. The cost is calculated at Anthropic's published list price for Claude Sonnet 5.5 (input and output tokens priced separately, from anthropic.com/pricing).

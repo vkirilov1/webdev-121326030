@@ -5,6 +5,7 @@
 const statusBox = document.getElementById('status');
 const notice = document.getElementById('notice');
 const list = document.getElementById('labs');
+let bookingAllowed = true; // false for an admin: the list is shown without Book buttons (AC-38)
 
 function detail(label, value) {
   const row = document.createElement('div');
@@ -38,7 +39,8 @@ function renderLab(lab, bookedIds) {
   button.setAttribute('aria-label', `${action.label} ${lab.name}`);
   button.addEventListener('click', () => book(lab, button));
 
-  item.append(title, facts, button);
+  item.append(title, facts);
+  if (bookingAllowed) item.append(button);
   return item;
 }
 
@@ -57,7 +59,7 @@ async function book(lab, button) {
 async function loadLabs() {
   const [labsResult, bookingsResult] = await Promise.all([
     callApi('GET', '/api/labs'),
-    callApi('GET', '/api/bookings'),
+    bookingAllowed ? callApi('GET', '/api/bookings') : { ok: true, data: { bookings: [] } },
   ]);
   if (labsResult.signedOut || bookingsResult.signedOut) return;
   if (!labsResult.ok) {
@@ -140,4 +142,12 @@ document.getElementById('sign-out').addEventListener('click', async () => {
   }
 });
 
-loadLabs();
+// Learn the role first, so an admin never sees a Book button or the suggestion box.
+async function start() {
+  const user = await applyRole();
+  bookingAllowed = canBook(user);
+  document.getElementById('suggest').hidden = !bookingAllowed;
+  await loadLabs();
+}
+
+start();
