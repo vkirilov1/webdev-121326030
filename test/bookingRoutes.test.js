@@ -130,7 +130,7 @@ test('AC-23 booking a full session is refused with 409 saying it is full', async
   assert.equal(await activeBookings({ userId: late.id }), 0);
 });
 
-test('AC-24 simultaneous HTTP bookings for the last places: exactly capacity succeed, the rest get 409', async () => {
+test('AC-8 AC-24 simultaneous HTTP bookings for the last places: exactly capacity succeed, the rest get 409', async () => {
   const session = await t.newSession({ capacity: 2 });
   const students = await Promise.all(Array.from({ length: 6 }, () => t.newSignedInStudent()));
 

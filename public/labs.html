@@ -18,6 +18,19 @@
   <main class="page">
     <h2>Available laboratories</h2>
     <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
+
+    <section class="suggest" aria-labelledby="suggest-title">
+      <h3 id="suggest-title">Suggest a session for me</h3>
+      <form id="suggest-form" novalidate>
+        <label for="suggest-request">What suits you? For example: "chemistry, Thursday morning".</label>
+        <textarea id="suggest-request" name="request" rows="2" minlength="3" maxlength="300" style="min-height: 100px; max-height: 300px;" required></textarea>
+        <p id="suggest-error" class="error" role="alert" hidden></p>
+        <button id="suggest-button" type="submit">Suggest</button>
+      </form>
+      <p id="suggest-source" class="hint" hidden></p>
+      <ul id="suggestions" class="labs"></ul>
+    </section>
+
     <p id="status" role="status">Loading…</p>
     <ul id="labs" class="labs"></ul>
   </main>

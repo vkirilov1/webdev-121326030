@@ -1,6 +1,6 @@
 'use strict';
 
-// Uses ui.js: callApi, showMessage, bookAction, bookedMessage.
+// Uses ui.js: callApi, showMessage, bookAction, bookedMessage, suggestionSource, validateSuggestRequest.
 
 const statusBox = document.getElementById('status');
 const notice = document.getElementById('notice');
@@ -46,10 +46,12 @@ async function book(lab, button) {
   button.disabled = true; // no double booking from a double click
   button.textContent = 'Booking…';
   const result = await callApi('POST', '/api/bookings', { labSessionId: lab.id });
-  if (result.signedOut) return;
+  if (result.signedOut) return false;
   if (result.ok) showMessage(notice, bookedMessage(lab), 'success');
   else showMessage(notice, result.message, 'error');
+  notice.scrollIntoView({ block: 'nearest' });
   await loadLabs(); // places have changed, whatever the answer was
+  return result.ok;
 }
 
 async function loadLabs() {
@@ -69,6 +71,66 @@ async function loadLabs() {
   list.replaceChildren(...labs.map((lab) => renderLab(lab, bookedIds)));
   statusBox.textContent = labs.length === 0 ? 'No laboratory sessions are available right now.' : '';
 }
+
+// ---- Suggest a session -------------------------------------------------------
+const suggestForm = document.getElementById('suggest-form');
+const suggestInput = document.getElementById('suggest-request');
+const suggestError = document.getElementById('suggest-error');
+const suggestButton = document.getElementById('suggest-button');
+const suggestSource = document.getElementById('suggest-source');
+const suggestionList = document.getElementById('suggestions');
+
+function renderSuggestion(lab) {
+  const item = document.createElement('li');
+  item.className = 'lab';
+  const title = document.createElement('h3');
+  title.textContent = lab.name;
+  const facts = document.createElement('dl');
+  facts.append(
+    detail('Date', lab.date),
+    detail('Time slot', `${lab.startTime}–${lab.endTime}`),
+    detail('Available places', String(lab.availablePlaces))
+  );
+  const reason = document.createElement('p');
+  reason.className = 'reason';
+  reason.textContent = lab.reason; // textContent: whatever the model wrote is shown as text, never as HTML
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Book';
+  button.setAttribute('aria-label', `Book ${lab.name}`);
+  button.addEventListener('click', async () => {
+    const booked = await book(lab, button);
+    button.textContent = booked ? 'Booked' : 'Book';
+    button.disabled = booked;
+  });
+  item.append(title, facts, reason, button);
+  return item;
+}
+
+suggestForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const problem = validateSuggestRequest(suggestInput.value);
+  showMessage(suggestError, problem, 'error');
+  suggestError.className = 'error';
+  if (problem) return;
+
+  suggestButton.disabled = true;
+  suggestButton.textContent = 'Thinking…';
+  suggestSource.hidden = true;
+  suggestionList.replaceChildren();
+  const result = await callApi('POST', '/api/recommendations', { request: suggestInput.value });
+  suggestButton.disabled = false;
+  suggestButton.textContent = 'Suggest';
+  if (result.signedOut) return;
+  if (!result.ok) {
+    showMessage(suggestError, result.message, 'error');
+    suggestError.className = 'error';
+    return;
+  }
+  suggestionList.replaceChildren(...result.data.suggestions.map(renderSuggestion));
+  suggestSource.textContent = suggestionSource(result.data);
+  suggestSource.hidden = !suggestSource.textContent;
+});
 
 document.getElementById('sign-out').addEventListener('click', async () => {
   try {

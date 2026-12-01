@@ -12,7 +12,8 @@ Lab Booking is a web application that allows students to browse available labora
 - Run: npm start
 - Test: npm test
 - Coverage: npm run coverage
-- MCP server: npm run --silent mcp
+- MCP server: npm run --silent mcp (VS Code and Claude Code start it from .vscode/mcp.json / .mcp.json). It acts as the user whose session token is `MCP_TOKEN` in `.env`; `npm run mcp:token` signs in and prints one.
+- Model feature: `GEMINI_API_KEY` (and optional `MODEL_NAME`) in `.env`. Without a key the suggestions use the keyword fallback. Tests never call the model: they pass a fake client.
 - First time in a codespace: `cp .env.example .env`, then `npm run setup` (starts Postgres in Docker, creates the tables, seeds the demo data). The scripts read `DATABASE_URL` from `.env`; `.env` is git-ignored and the local password is a throwaway.
 - Database: `npm run db:up` / `npm run db:down` (start / stop the container; data survives in a Docker volume), `npm run db:migrate` (applies only migrations that have not run yet; never edit one that has), `npm run db:seed` (safe to repeat).
 - The seed creates `student@example.com` and prints a random password once; set `SEED_STUDENT_PASSWORD` in `.env` to choose your own. To get a new password, delete that user row and seed again.

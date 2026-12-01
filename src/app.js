@@ -7,6 +7,9 @@ const authRoutes = require('./routes/authRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const labRoutes = require('./routes/labRoutes');
 const pageRoutes = require('./routes/pageRoutes');
+const recommendationRoutes = require('./routes/recommendationRoutes');
+const { createRecommendService } = require('./services/recommendService');
+const { createGeminiClient } = require('./clients/geminiClient');
 const { DatabaseBusyError } = require('./data/errors');
 
 // Last stop for errors no route answered itself.
@@ -24,7 +27,12 @@ function errorHandler(err, req, res, next) {
   return res.status(500).json({ error: 'Something went wrong.' });
 }
 
-function createApp() {
+// options.modelClient: tests pass a fake (or null for "no model"); otherwise the real client
+// is used, which is null when GEMINI_API_KEY is not set.
+function createApp(options = {}) {
+  const modelClient = 'modelClient' in options ? options.modelClient : createGeminiClient();
+  const recommendService = createRecommendService({ modelClient });
+
   const app = express();
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
@@ -32,6 +40,7 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/labs', labRoutes);
+  app.use('/api/recommendations', recommendationRoutes(recommendService));
   app.use(pageRoutes);
   app.use(express.static(path.join(__dirname, '..', 'public'), { index: false }));
 

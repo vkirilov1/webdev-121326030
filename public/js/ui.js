@@ -42,6 +42,22 @@ function cancelAction(booking) {
   return { canCancel: true, note: 'Active' };
 }
 
+// Under the suggestions: who produced them, so the student knows how much to trust them.
+function suggestionSource(result) {
+  const parts = [];
+  if (result.source === 'model') parts.push(`Suggested by AI (${result.model}). Check the details before you book.`);
+  if (result.notice) parts.push(result.notice);
+  return parts.join(' ');
+}
+
+// The same rule the server applies; checked here first so the student gets an answer at once.
+function validateSuggestRequest(text) {
+  const trimmed = text.trim();
+  if (trimmed.length < 3) return 'Describe what you are looking for in at least 3 characters.';
+  if (text.length > 300) return 'Keep the description under 300 characters.';
+  return '';
+}
+
 // Browser only. Resolves to { ok, data } or { ok: false, message }; a 401 goes to /login.
 async function callApi(method, path, body) {
   let response;
@@ -76,5 +92,8 @@ function showMessage(box, text, kind) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, BUSY_MESSAGE };
+  module.exports = {
+    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction,
+    suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
+  };
 }

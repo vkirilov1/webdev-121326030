@@ -36,10 +36,10 @@ Lab booking
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model: GitHub Copilot-selected model (Auto). The model is accessed through a dedicated backend service and is not called directly from the frontend.
-- Input: The student's natural-language request, such as a preferred date, time, laboratory type, or available schedule. Only publicly available laboratory session information is provided to the model.
-- Output: A recommendation of suitable laboratory sessions, including their names, dates, times, and available places. The student must confirm a selection manually before a booking is created.
-- When it fails: If the model is unavailable, slow, rate-limited, or returns invalid information, the system displays a friendly error message and allows the student to browse and book laboratory sessions manually. The model must never create or modify bookings without explicit student confirmation.
+- Model: Google Gemini (`gemini-3.5-flash-lite` by default, free API key from aistudio.google.com; `MODEL_NAME` in `.env` can choose another Gemini model). Text in, JSON out. Called from the backend only, over Gemini's REST API with `fetch`, in `src/clients/geminiClient.js`, the one file that names the provider; the rules live in `src/services/recommendService.js`.
+- Input: on /labs, "Suggest a session for me": the student's own words (3 to 300 characters), for example "chemistry, Thursday morning", plus the public list of sessions they could book right now (not started, free places, not already booked by them): id, name, date, weekday, time slot, free places. The model never receives the student's name, email, id or bookings.
+- Output: up to three suggested sessions, each with a one-sentence reason, shown with a Book button and a line saying who made the suggestions. Every suggested id is checked against the real bookable sessions; invented, started, full or duplicate ids are dropped. The model never books: the student presses Book, and the normal booking rules apply.
+- When it fails: no API key, no answer within 10 seconds, a rate limit (429), any other error, or an answer that is not the agreed JSON all fall back to a simple keyword matcher (lab name words, weekday, date, morning/afternoon/evening), with a notice that says so. The student always gets an answer and can always book from the list by hand. Only the failure reason is logged, never the student's text.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
@@ -51,12 +51,16 @@ Lab booking
 <!-- At least three tools your own MCP server exposes over this project's data.
      Each tool calls the same service functions the HTTP API calls, so the same rules apply.
      A description shorter than 20 characters is not a description. -->
-| Tool                   | What it does                                                            | Who may call it |
-| list_available_labs    | Returns available laboratory sessions, including names, dates, capacity | students        |
-| get_lab_details        | Returns information about a specific laboratory, including location, description, schedule, capacity | students |
-| get_student_bookings   | Returns the authenticated student's existing bookings, including session details and booking status  | students |
-| check_lab_availability | Checks whether a specific laboratory session has available places before a student attempts to book it | students |
-| create_lab_booking     | Creates a laboratory booking for the authenticated student after checking availability and receiving confirmation | students |
+Every tool calls the same service function the HTTP API calls (`mcp-server/tools.js`). Clients start it from `.vscode/mcp.json` (VS Code Copilot) or `.mcp.json` (Claude Code), both with `node --env-file-if-exists=.env mcp-server/server.js`, so the token stays in the git-ignored `.env`. The server reads `.env` once when it starts: after changing MCP_TOKEN, restart it. The server runs as the user whose session token is in `MCP_TOKEN` (made with `npm run mcp:token`), checked by `authService.authenticate` like the browser's cookie; without a valid token every project tool is refused.
+
+| Tool | What it does | Who may call it |
+| --- | --- | --- |
+| list_available_labs | Lists every laboratory session with id, name, date, time slot, capacity, free places, and whether it has started | any signed-in user (MCP_TOKEN) |
+| get_lab_details | Returns one laboratory session by id: name, date, time slot, capacity, free places, and whether it has started | any signed-in user (MCP_TOKEN) |
+| check_lab_availability | Says whether the token's user could book a session now: free places, started or not, already booked by them | any signed-in user (MCP_TOKEN) |
+| get_student_bookings | Returns the token user's own bookings, active and cancelled, with session details and status; never anyone else's | the student themselves (MCP_TOKEN) |
+| create_lab_booking | Books a session for the token's user through bookingService.createBooking, with every booking rule; the client asks the person to confirm first | the student themselves (MCP_TOKEN) |
+| cancel_lab_booking | Cancels one of the token user's own bookings through bookingService.cancelBooking; refused for someone else's booking or once started | the student themselves (MCP_TOKEN) |
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
@@ -72,6 +76,19 @@ Lab booking
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
+One request traced: a student clicks Book on /labs (`POST /api/bookings {"labSessionId": 2}`).
+- Browser: `public/js/labs.js` `book()` calls `callApi` in `public/js/ui.js`, which sends the POST with the `sid` cookie.
+- App: `src/app.js` parses the JSON body and the cookie, then hands `/api/bookings` to the booking router.
+- Auth middleware: `src/middleware/requireAuth.js` asks `src/services/authService.js` who the cookie belongs to; no valid session ends the request with 401, otherwise `req.user` is set.
+- Route: `src/routes/bookingRoutes.js` reads `labSessionId` and calls `bookingService.createBooking(req.user.id, labSessionId)`; it holds no rule.
+- Service: `src/services/bookingService.js` validates the id and checks every rule (exists, not started, no duplicate, at most 3 upcoming, capacity) inside one transaction from `src/data/transaction.js`.
+- Data: `src/data/bookingData.js` holds the SQL: it locks the student row, then the session row (`FOR UPDATE`), counts, and inserts; `src/data/db.js` is the connection pool.
+- Database: the `bookings` table from `src/data/migrations/004_bookings.sql`; its unique partial index is the last guard against a duplicate active booking.
+- Back up: a refused rule is a service error that `src/routes/httpErrors.js` turns into 400/403/404/409; success is 201, and `labs.js` shows the confirmation from `ui.js`.
+
+Where the code does not match this layering:
+- Whether a session "has started" is a business rule, but it is computed in SQL in the data layer (`has_started` in `src/data/bookingData.js` and `src/data/labData.js`), and the service only reads the result. It lives there so the check uses the database clock inside the same locked transaction; the cost is that the rule is split across two layers.
+- `src/app.js` (HTTP) imports `DatabaseBusyError` straight from `src/data/errors.js`, skipping the service layer, to answer a database timeout with 503.
 
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
@@ -110,25 +127,67 @@ Lab booking
 - [AC-27] A booking or cancellation request without a signed-in session is refused with 401 before anything is checked or saved.
 - [AC-28] A student who tries to cancel their booking for a lab session that has already started (in progress or finished) is refused with 400 and a message saying it can no longer be cancelled, and the booking stays active.
 
+### Slice 3: suggestions from a model, and the MCP server
+- [AC-29] A signed-in student who describes what suits them on /labs gets at most three suggested sessions, each with a reason; every suggestion is a real session that has not started, has a free place and is not already booked by them, and the model never receives the student's name, email or bookings.
+- [AC-30] When the model is not configured, does not answer within 10 seconds, is rate-limited or unavailable, or answers with nothing usable, the student still gets suggestions from the keyword fallback with a notice saying so, and no error.
+- [AC-31] Asking for suggestions never creates a booking; a suggested session is booked only when the student presses Book, and every booking rule applies.
+- [AC-32] A suggestion request without a signed-in session is refused with 401; an empty, shorter than 3 or longer than 300 character request is refused with 400 before the model is asked.
+- [AC-33] An MCP client running with a valid MCP_TOKEN can list sessions, see one session and its availability, see only the token user's bookings, and book and cancel as that user; the same rules and messages as the website apply.
+- [AC-34] An MCP tool call without a valid MCP_TOKEN is refused with a tool error saying the caller is not signed in, and nothing is read or saved.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
-| AC-18 |  |
-| AC-19 |  |
-| AC-20 |  |
-| AC-21 |  |
-| AC-22 |  |
-| AC-23 |  |
-| AC-24 |  |
-| AC-25 |  |
-| AC-26 |  |
-| AC-27 |  |
-| AC-28 |  |
+| AC-1 | test/auth.test.js, test/bookingPages.test.js: refused or redirected to /login without a session |
+| AC-2 | not built yet (registration) |
+| AC-3 | test/auth.test.js: valid credentials sign in with an HttpOnly session cookie |
+| AC-4 | test/auth.test.js: a wrong password gets 401, no cookie, no session |
+| AC-5 | test/bookingRoutes.test.js: available places drop with each active booking |
+| AC-6 | test/bookingPages.test.js: booking from /labs shows a confirmation, a row is saved |
+| AC-7 | test/bookingPages.test.js: a full session shows Full and the message says it is full |
+| AC-8 | test/bookingService.test.js, test/bookingRoutes.test.js: simultaneous bookings never exceed capacity |
+| AC-9 | test/bookingPages.test.js, test/bookingService.test.js, test/bookingRoutes.test.js: cancellation message, row marked cancelled |
+| AC-10 | test/bookingRoutes.test.js, test/bookingPages.test.js: a student sees only their own bookings |
+| AC-11 | not built yet (admin create) |
+| AC-12 | not built yet (admin edit) |
+| AC-13 | not built yet (admin delete) |
+| AC-14 | test/labs.test.js: /labs redirects to /login without signing in |
+| AC-15 | test/labs.test.js: the seeded sessions with name, date, time slot and places |
+| AC-16 | test/labs.test.js: a deleted session is gone on the next load |
+| AC-17 | test/labs.test.js: after sign-out /labs is closed again |
+| AC-18 | test/bookingService.test.js, test/bookingRoutes.test.js: 201 and an active row |
+| AC-19 | test/bookingService.test.js, test/bookingRoutes.test.js: unknown session 404 |
+| AC-20 | test/bookingService.test.js, test/bookingRoutes.test.js, test/bookingPages.test.js: started or invalid 400 |
+| AC-21 | test/bookingService.test.js, test/bookingRoutes.test.js: duplicate 409 naming the session |
+| AC-22 | test/bookingService.test.js, test/bookingRoutes.test.js: a fourth upcoming booking 409 |
+| AC-23 | test/bookingService.test.js, test/bookingRoutes.test.js: full session 409 |
+| AC-24 | test/bookingService.test.js, test/bookingRoutes.test.js, test/transaction.test.js: concurrency, locks and timeouts |
+| AC-25 | test/bookingService.test.js, test/bookingRoutes.test.js: own cancel 204, place freed |
+| AC-26 | test/bookingService.test.js, test/bookingRoutes.test.js: someone else's booking 403 |
+| AC-27 | test/bookingRoutes.test.js: 401 before any check |
+| AC-28 | test/bookingService.test.js, test/bookingRoutes.test.js, test/bookingPages.test.js: no cancellation once started |
+| AC-29 | test/recommendService.test.js, test/recommendationRoutes.test.js, test/geminiClient.test.js: suggestions are real bookable sessions with reasons |
+| AC-30 | test/recommendService.test.js, test/geminiClient.test.js, test/recommendationRoutes.test.js: timeout, rate limit, bad answers and no key fall back |
+| AC-31 | test/recommendationRoutes.test.js: a suggestion never books; booking it follows the rules |
+| AC-32 | test/recommendService.test.js, test/recommendationRoutes.test.js: 401 and 400 |
+| AC-33 | test/mcp.test.js: tools act as the token's user with the same rules |
+| AC-34 | test/mcp.test.js: no valid token, no tool |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+Slice 1
 - Passed: Opening /labs without signing redirects successfully. After signing in, three seeded labs are present with all properties described. Deleting a laboratory works. Sign Out successfully redirects
 - Missed: None
 - Changed: None
+
+Slice 2 (booking)
+- Passed: AC-18 to AC-27 as written, each with rule tests on the service and API tests over HTTP; AC-24 holds under parallel requests (row locks, proven by removing them).
+- Missed: nothing in the criteria. Found while testing by hand: "started" was judged in UTC, two hours late for Sofia.
+- Changed: added AC-28 (a booking cannot be cancelled once its session has started); set the database time zone to Europe/Sofia; the seed now holds five sessions, so AC-15's "three seeded sessions" is checked against whatever the seed holds.
+
+Slice 3 (model suggestions and MCP)
+- Passed: AC-29 to AC-34. The model only ranks real bookable sessions and never books; with no key, a timeout, a rate limit or a bad answer the keyword fallback answers. The MCP tools act as the MCP_TOKEN user through the same services, with the same messages.
+- Missed: none in the tests; by hand the model first failed (404, the 2.5 models are closed to new keys) and showed how quietly a fallback hides a broken model, which is why the log now carries the provider's reason.
+- Changed: the model is Gemini (`gemini-3.5-flash-lite`), not "GitHub Copilot-selected"; `get_lab_details` describes what the database holds (no location or description); a sixth tool, `cancel_lab_booking`, was added.
+- Not built yet: registration (AC-2), the admin screens (AC-11 to AC-13), the Lab Details screen and Google sign-in listed under UI and Auth.

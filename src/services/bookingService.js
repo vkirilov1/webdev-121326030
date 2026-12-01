@@ -1,9 +1,9 @@
 'use strict';
 
 const { withTransaction } = require('../data/transaction');
+const { validateId } = require('./validate');
 const bookingData = require('../data/bookingData');
 const {
-  ValidationError,
   NotFoundError,
   SessionStartedError,
   AlreadyBookedError,
@@ -15,13 +15,6 @@ const {
 } = require('./errors');
 
 const MAX_UPCOMING_BOOKINGS = 3;
-const MAX_ID = 2147483647; // PostgreSQL INTEGER
-
-function validateId(value, field) {
-  if (!Number.isInteger(value) || value < 1 || value > MAX_ID) {
-    throw new ValidationError(`${field} must be a positive whole number.`);
-  }
-}
 
 // Books a lab session for a student. Every rule is checked inside one transaction that
 // first locks the student's row and then the session's row (always in that order, so two

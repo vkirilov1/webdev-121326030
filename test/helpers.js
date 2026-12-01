@@ -11,9 +11,10 @@ const { createApp } = require('../src/app');
 
 const PASSWORD = 'correct horse battery';
 
-async function startTestApp() {
+// appOptions go to createApp. The model is always a fake or null in tests, never the real one.
+async function startTestApp(appOptions = {}) {
   await migrate();
-  const server = createApp().listen(0);
+  const server = createApp({ modelClient: null, ...appOptions }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   const userIds = [];
   const sessionIds = [];
@@ -69,11 +70,12 @@ async function startTestApp() {
     });
   }
 
-  async function cleanup() {
+  // keepPool: for a second app inside one test file, which shares the one pool.
+  async function cleanup({ keepPool = false } = {}) {
     await pool.query('DELETE FROM lab_sessions WHERE id = ANY($1)', [sessionIds]); // bookings cascade
     await pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]); // sessions cascade
     await new Promise((resolve) => server.close(resolve));
-    await pool.end();
+    if (!keepPool) await pool.end();
   }
 
   return { base, pool, newStudent, signIn, newSignedInStudent, newSession, request, cleanup };

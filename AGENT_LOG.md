@@ -26,7 +26,8 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Autonomy: the agent works alone within one step of the plan, then stops; I run the tests, read the diff and make the commit. Everything on the "Always ask before" list in AGENTS.md stops it with a permission prompt (rules in .claude/settings.json), which I answer once, never "always".
 - Checkpoints: plan review before any code; the rule test shown failing before the service exists; npm test green before each commit; the migration applied to an empty database; a permission prompt for every always-ask action
 - Went wrong: step 2's transaction helper released row locks on errors, but a failed ROLLBACK put a broken connection back in the pool, and a stuck lock could block bookings forever. Fixed: the broken connection is destroyed, lock_timeout 5 s and statement_timeout 10 s apply, proven by test/transaction.test.js.
-- Changed by hand: nothing
+- Changed by hand: set the database session time zone to Europe/Sofia in src/data/db.js ("started" was judged in UTC, two hours late); added Computer Lab D and E to the seed data.
+- Changed in review: added AC-28 (no cancelling once the session has started) after step 4; AC-8 named in the two concurrency tests; step 5 kept the page logic in public/js/ui.js so Node tests can check it without a browser dependency.
 
 Plan
 1. Migration `src/data/migrations/004_bookings.sql`: bookings (user, lab session, status active/cancelled, created_at, cancelled_at), a partial unique index so a student holds at most one active booking per session.
@@ -34,3 +35,15 @@ Plan
 3. Endpoints `POST /api/bookings` (201, 400, 401, 404, 409) and `GET /api/bookings` (200, 401) with API tests; the route only maps errors to status codes. Available places become capacity minus active bookings.
 4. Authorization: `DELETE /api/bookings/:id` (204, 401, 403, 404, 409). 401 before the service runs, 403 raised by `cancelBooking` (NotOwner). API tests for both.
 5. UI: Book button on /labs, a My Bookings page with Cancel, each with loading, empty and error states.
+
+## 2026-12-02 · Slice 3: model suggestions and the MCP server
+- Goal: "Suggest a session" with Gemini behind a timeout and a fallback (AC-29 to AC-32); the project's MCP server with six tools that call the services as the MCP_TOKEN user (AC-33, AC-34)
+- Delegated: design, service, provider client, route, UI, MCP tools, token command, tests, SPEC.md updates
+- Autonomy: one prompt for both parts; package.json and mcp-server/ edits went through permission prompts
+- Checkpoints: tests use a fake model client and a fake fetch, never the network; MCP tools tested in-process and through the real server process; removing the token check fails both AC-34 tests; Exercise 1 MCP check still 12/12
+- Went wrong: the MCP config from the template started the server without .env, so it had no DATABASE_URL, and its empty MCP_TOKEN would have hidden the one in .env; both configs now load .env. `npm test` reads .env, so a test that assumed the default model saw MODEL_NAME from .env; tests now name their model.
+- Went wrong while testing by hand:
+  - Gemini answered 404: new API keys can no longer use the 2.5 models. The default became gemini-3.5-flash-lite, and the client now logs Google's own error text, which names the problem.
+  - The fix seemed not to apply: `.vscode/settings.json` (`python.terminal.useEnvFile`) had copied the old .env into the terminal, and Node's --env-file never overrides a variable that is already set. A new terminal fixed it.
+  - Copilot said "not signed in": its MCP server processes had started before MCP_TOKEN was saved in .env, and they read .env once. Restarting the server in VS Code fixed it.
+- Changed by hand: capped the suggestion textarea's height (`min-height: 100px; max-height: 300px`) in public/labs.html, so it cannot grow without limit; put `$MCP_TOKEN` back into .gemini/settings.json in place of the pasted token.

@@ -186,7 +186,7 @@ test('AC-23 cancelled bookings do not take a place', async () => {
   assert.equal(await activeBookings({ sessionId: session.id }), 1);
 });
 
-test('AC-24 simultaneous bookings for the last places never exceed capacity', async () => {
+test('AC-8 AC-24 simultaneous bookings for the last places never exceed capacity', async () => {
   const session = await newSession({ capacity: 2 });
   const students = await Promise.all(Array.from({ length: 6 }, () => newStudent()));
 
@@ -340,4 +340,12 @@ test('AC-28 a booking for a session that starts later today can still be cancell
   const booking = await bookingService.createBooking(student, session.id);
   await bookingService.cancelBooking(student, booking.id);
   assert.equal((await bookingStatus(booking.id)).status, 'cancelled');
+});
+
+test('AC-20 "started" is judged in Sofia time: the database clock runs in Europe/Sofia, not UTC', async () => {
+  const result = await pool.query(
+    "SELECT current_setting('timezone') AS tz, LOCALTIMESTAMP = (now() AT TIME ZONE 'Europe/Sofia') AS sofia"
+  );
+  assert.equal(result.rows[0].tz, 'Europe/Sofia');
+  assert.equal(result.rows[0].sofia, true);
 });
