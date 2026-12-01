@@ -57,3 +57,11 @@ Plan
 - Decisions: hard delete (the bookings go with the session, and the admin is warned how many); capacity may not drop below active bookings, checked under the same row lock bookings take; a new session may not be dated before today; DELETE answers 200 with what was removed instead of 204
 - Went wrong: an administrator could book lab sessions and had a "My bookings" page, because the booking service checked only that the account existed, not its role, and neither the spec nor the plan said who may book. Caught in review: booking is a student's job. Fixed with AC-38: `createBooking` refuses any non-student with 403 (StudentsOnlyError), which covers the website, the API and the MCP tools at once (removing that one line fails all three AC-38 tests); the admin sees the lab list without Book buttons or suggestions, has no My bookings link, and /bookings redirects them to /labs.
 - Changed by hand: nothing
+
+## 2026-12-02 · Exercise 4, step 1: start-up check, /health, errors
+- Goal: the app refuses to start without its required variables, answers /health, and never shows a stack trace for an unknown path or a bad body
+- Delegated: src/config.js, /health (route, service, data), the 404 handler, 413 and other refused bodies, the `/` redirect, tests
+- Checkpoints: ran the exercise's commands myself: `DATABASE_URL= npm start` stops with `missing DATABASE_URL: see .env.example`; /health 200; an unknown page and API path 404 with one line; broken JSON 400 with one sentence and the SyntaxError in the server log
+- Decisions: only DATABASE_URL is required. The exercise's SESSION_SECRET does not exist here: sessions are random tokens stored as hashes, nothing is signed. /health runs before the session code, so it needs no sign-in
+- Went wrong: the self-check requests `/`, which had no route (404); now it redirects to /labs. A body over 10 KB was a 500; now 413
+- Changed by hand: cleaned up .env.example (removed the committed seed password); created the Google OAuth client

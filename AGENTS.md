@@ -19,6 +19,7 @@ Lab Booking is a web application that allows students to browse available labora
 - The seed creates `student@example.com` and `admin@example.com` and prints a random password for each once; set `SEED_STUDENT_PASSWORD` / `SEED_ADMIN_PASSWORD` in `.env` to choose your own. To get a new password, delete that user row and seed again. Admins manage lab sessions at /admin.
 - CI (.github/workflows/ci.yml) starts a PostgreSQL 16 service container for the test and coverage jobs; the tests migrate the empty database themselves and never need `.env`.
 - `npm test` and `npm run coverage` need the database running (`npm run db:up`); they run migrations themselves, use their own throwaway users and run one test file at a time.
+- Start-up: the app stops with `missing <NAME>: see .env.example` when a required variable is missing (only `DATABASE_URL` is required; the list is in src/config.js). `GET /health` answers 200 `{"status":"ok","db":"ok"}` or 503 when the database does not answer.
 - Sessions: random token in an HttpOnly cookie (`sid`), stored hashed in the `sessions` table; 7 days idle, 30 days absolute.
 
 ## Conventions

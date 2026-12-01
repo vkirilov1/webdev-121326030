@@ -7,6 +7,11 @@ const { requireAuthPage, requireAdminPage, requireStudentPage } = require('../mi
 const router = express.Router();
 const publicDir = path.join(__dirname, '..', '..', 'public');
 
+// The address on its own: the lab list, which sends a visitor on to /login.
+router.get('/', (req, res) => {
+  res.redirect('/labs');
+});
+
 router.get('/login', (req, res) => {
   res.sendFile(path.join(publicDir, 'login.html'));
 });

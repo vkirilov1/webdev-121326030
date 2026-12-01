@@ -11,14 +11,26 @@ const recommendationRoutes = require('./routes/recommendationRoutes');
 const { createRecommendService } = require('./services/recommendService');
 const { createGeminiClient } = require('./clients/geminiClient');
 const { DatabaseBusyError } = require('./data/errors');
+const healthService = require('./services/healthService');
 
 // Last stop for errors no route answered itself.
-// Malformed JSON is the client's mistake (400); a database timeout is temporary (503);
-// anything else is ours (500) and its details are logged, never sent.
+// Malformed JSON is the client's mistake (400), a body over the limit too (413), and so is any
+// other request the body parser refuses; a database timeout is temporary (503); anything else
+// is ours (500). Details are logged, never sent: the user gets one sentence.
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
+  // A request the client got wrong: one line in the log (the user's body is not logged).
+  if (err.status >= 400 && err.status < 500) {
+    console.warn(`${err.status} ${req.method} ${req.path}: ${err.name}: ${err.message}`);
+  }
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid request body.' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'The request body is too large.' });
+  }
+  if (err.expose && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: 'That request is not valid.' });
   }
   if (err instanceof DatabaseBusyError) {
     return res.status(503).set('Retry-After', '2').json({ error: err.message, code: err.name });
@@ -34,6 +46,14 @@ function createApp(options = {}) {
   const recommendService = createRecommendService({ modelClient });
 
   const app = express();
+
+  // Before everything else, so it answers without a session: 200 when the app and the
+  // database work, 503 when the database does not.
+  app.get('/health', async (req, res) => {
+    const { healthy, body } = await healthService.check();
+    res.status(healthy ? 200 : 503).set('Cache-Control', 'no-store').json(body);
+  });
+
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
 
@@ -43,6 +63,16 @@ function createApp(options = {}) {
   app.use('/api/recommendations', recommendationRoutes(recommendService));
   app.use(pageRoutes);
   app.use(express.static(path.join(__dirname, '..', 'public'), { index: false }));
+
+  // Nothing above answered: one line, JSON for the API, a small page for a browser.
+  app.use((req, res) => {
+    if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found.' });
+    return res
+      .status(404)
+      .type('html')
+      .send('<!doctype html><html lang="en"><title>Not found - Lab booking</title>'
+        + '<p>This page does not exist. <a href="/labs">Go to the lab list</a>.</p></html>');
+  });
 
   app.use(errorHandler);
   return app;
