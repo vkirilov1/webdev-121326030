@@ -1,143 +1,244 @@
+/* Lab booking: one stylesheet for every page.
+   Every size, colour and distance comes from the tokens below; nothing is typed where it is used. */
+
+:root {
+  /* Spacing: one scale, 4 px steps at the small end. */
+  --space-1: 0.25rem;  /*  4px */
+  --space-2: 0.5rem;   /*  8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.5rem;   /* 24px */
+  --space-6: 2rem;     /* 32px */
+
+  /* Type: one scale. */
+  --text-sm: 0.9375rem; /* 15px: hints, secondary facts */
+  --text-md: 1rem;      /* 16px: body, inputs, buttons */
+  --text-lg: 1.125rem;  /* 18px: card and section titles */
+  --text-xl: 1.5rem;    /* 24px: the app's name */
+  --line: 1.5;
+
+  /* Colour. Text pairs are at least 4.5:1 against their background. */
+  --ink: #1c1c1c;         /* body text */
+  --ink-muted: #4f5560;   /* labels and hints, 7.4:1 on white */
+  --surface: #ffffff;
+  --page: #f4f5f7;
+  --border: #b5b9c0;
+  --divider: #d0d4da;
+  --accent: #1d4ed8;      /* links and primary buttons, 6.7:1 with white */
+  --accent-dark: #1e40af;
+  --accent-soft: #e8eefc;
+  --danger: #b00020;
+  --danger-soft: #fdecec;
+  --success-ink: #14532d;
+  --success-soft: #e7f6ec;
+  --success-border: #86c79b;
+  --error-ink: #7f1d1d;
+  --error-border: #e8a3a3;
+  --disabled-ink: #4f5560;
+  --disabled: #dfe2e6;
+  --inactive: #f0f1f3;    /* an ended session's card: tinted, never faded */
+  --focus: #b45309;       /* focus ring: visible on white, on blue and on grey */
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  --tap: 2.75rem;         /* 44px: the smallest touch target */
+  --card-min: 11.5rem;    /* a lab card's height, also reserved by the loading placeholders */
+  --content: 48rem;
+}
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: 1rem;
+  padding: var(--space-4);
   font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color: #1c1c1c;
-  background: #f4f5f7;
+  font-size: var(--text-md);
+  line-height: var(--line);
+  color: var(--ink);
+  background: var(--page);
 }
 
-.card {
-  max-width: 24rem;
-  margin: 2rem auto;
-  padding: 1.5rem;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+/* Keyboard focus is always visible; nothing in this file switches it off. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
-h2 { margin: 0 0 1rem; font-size: 1.1rem; font-weight: 500; }
+h1 { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
+h2 { margin: 0 0 var(--space-4); font-size: var(--text-lg); font-weight: 500; }
 
-label { display: block; margin-top: 0.75rem; font-weight: 600; }
+a { color: var(--accent); }
 
-input {
+label { display: block; margin-top: var(--space-3); font-weight: 600; }
+
+input,
+textarea {
   width: 100%;
-  padding: 0.6rem;
-  margin-top: 0.25rem;
-  font-size: 1rem;
-  border: 1px solid #b5b9c0;
-  border-radius: 4px;
+  min-height: var(--tap);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
-button {
+/* ---- buttons ----------------------------------------------------------------------- */
+
+button,
+.button-link {
+  display: block;
   width: 100%;
-  margin-top: 1rem;
-  padding: 0.7rem;
-  font-size: 1rem;
-  color: #fff;
-  background: #1d4ed8;
-  border: 0;
-  border-radius: 4px;
+  min-height: var(--tap);
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  color: var(--surface);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-button:hover { background: #1e40af; }
+button:hover { background: var(--accent-dark); }
 
-.error { margin: 0.75rem 0 0; color: #b00020; }
+button.secondary { color: var(--accent); background: var(--surface); }
+button.secondary:hover { background: var(--accent-soft); }
+
+button.danger { color: var(--danger); background: var(--surface); border-color: var(--danger); }
+button.danger:hover { background: var(--danger-soft); }
+
+button:disabled,
+button:disabled:hover { color: var(--disabled-ink); background: var(--disabled); border-color: var(--disabled); cursor: not-allowed; }
+
+.button-link.google { color: var(--ink); background: var(--surface); border-color: var(--border); }
+.button-link.google:hover { background: var(--page); }
+.button-link[hidden] { display: none; }
+
+/* ---- page frame -------------------------------------------------------------------- */
+
+.card {
+  max-width: 24rem;
+  margin: var(--space-6) auto;
+  padding: var(--space-5);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  max-width: 48rem;
+  gap: var(--space-4);
+  max-width: var(--content);
   margin: 0 auto;
 }
 
 .topbar h1 { margin: 0; }
-.topbar button { width: auto; margin: 0; padding: 0.5rem 1rem; }
+.topbar button { width: auto; margin: 0; }
 
-button.secondary { color: #1d4ed8; background: #fff; border: 1px solid #1d4ed8; }
-button.secondary:hover { background: #e8eefc; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
+}
+.nav a:hover { text-decoration: underline; }
+.nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.nav a[hidden] { display: none; }
 
-.page { max-width: 48rem; margin: 1.5rem auto; }
+.page { max-width: var(--content); margin: var(--space-5) auto; }
+
+/* ---- messages ---------------------------------------------------------------------- */
+
+.error { margin: var(--space-3) 0 0; color: var(--danger); }
+.hint { margin: var(--space-4) 0 0; font-size: var(--text-sm); color: var(--ink-muted); }
+
+.message { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid; border-radius: var(--radius); }
+.message.success { color: var(--success-ink); background: var(--success-soft); border-color: var(--success-border); }
+.message.error { color: var(--error-ink); background: var(--danger-soft); border-color: var(--error-border); }
+
+/* ---- lab and booking cards --------------------------------------------------------- */
 
 .labs {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.lab { padding: 1rem; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
-.lab h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
-.lab dl { margin: 0; }
-.lab dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; }
-.lab dt { color: #555; }
-.lab dd { margin: 0; font-weight: 600; }
-
-.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
-.nav a { color: #1d4ed8; text-decoration: none; }
-.nav a:hover { text-decoration: underline; }
-.nav a[aria-current="page"] { color: #1c1c1c; font-weight: 600; }
-
-.message { margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid; }
-.message.success { color: #14532d; background: #e7f6ec; border-color: #86c79b; }
-.message.error { color: #7f1d1d; background: #fdecec; border-color: #e8a3a3; }
-
-.lab { display: flex; flex-direction: column; }
-.lab button { margin-top: auto; }
-.lab dl { margin-bottom: 1rem; }
-.lab.inactive { opacity: 0.7; }
-
-button:disabled { color: #555; background: #d9dce1; border-color: #d9dce1; cursor: not-allowed; }
-
-.suggest { margin: 0 0 1.5rem; padding: 1rem; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
-.suggest h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
-.suggest label { margin-top: 0; font-weight: 400; }
-.suggest textarea { width: 100%; margin-top: 0.25rem; padding: 0.6rem; font: inherit; border: 1px solid #b5b9c0; border-radius: 4px; resize: vertical; }
-.suggest form > button { width: auto; padding: 0.5rem 1.25rem; }
-.suggest .labs { margin-top: 1rem; }
-.hint { margin: 1rem 0 0; color: #555; font-size: 0.95rem; }
-.reason { margin: 0 0 1rem; color: #333; font-style: italic; }
-
-.nav a[hidden] { display: none; }
-.session-form label { margin-top: 0.75rem; }
-.session-form .fields { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
-.actions button { width: auto; flex: 1 1 auto; margin-top: 0.75rem; padding: 0.5rem 1rem; }
-button.danger { color: #b00020; background: #fff; border: 1px solid #b00020; }
-button.danger:hover { background: #fdecec; }
-
-.divider { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0 0; color: #555; }
-.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #d0d4da; }
-.button-link {
-  display: block;
-  margin-top: 1rem;
-  padding: 0.7rem;
-  font-size: 1rem;
-  text-align: center;
-  text-decoration: none;
-  border-radius: 4px;
+/* Every card has the same minimum height, so the list does not jump as cards arrive. */
+.lab {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--card-min);
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
-.button-link.google { color: #1c1c1c; background: #fff; border: 1px solid #b5b9c0; }
-.button-link.google:hover { background: #f1f3f6; }
-.button-link[hidden] { display: none; }
+.lab h3 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.lab dl { margin: 0 0 var(--space-4); }
+.lab dl div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 2px 0; }
+.lab dt { color: var(--ink-muted); }
+.lab dd { margin: 0; font-weight: 600; }
+.lab button { margin-top: auto; }
+.lab.inactive { background: var(--inactive); box-shadow: none; border: 1px solid var(--divider); }
 
-.tabs { display: flex; gap: 0.25rem; margin: 0 0 1rem; border-bottom: 1px solid #d0d4da; }
+/* Placeholders the lists start with: the size of a real card, replaced when the data arrives. */
+.lab.skeleton {
+  background: linear-gradient(90deg, var(--disabled) 25%, var(--inactive) 50%, var(--disabled) 75%) 0 0 / 200% 100%;
+  box-shadow: none;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lab.skeleton { animation: none; }
+}
+
+.reason { margin: 0 0 var(--space-4); font-style: italic; color: var(--ink-muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; }
+.actions button { width: auto; flex: 1 1 auto; margin-top: var(--space-3); }
+
+/* ---- the suggestion box on /labs --------------------------------------------------- */
+
+.suggest { margin: 0 0 var(--space-5); padding: var(--space-4); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+.suggest h3 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.suggest label { margin-top: 0; font-weight: 400; }
+.suggest textarea { min-height: 100px; max-height: 300px; resize: vertical; }
+.suggest form > button { width: auto; }
+.suggest .labs { margin-top: var(--space-4); }
+
+/* ---- the admin form ---------------------------------------------------------------- */
+
+.session-form .fields { display: grid; gap: 0 var(--space-4); grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+
+/* ---- sign-in ----------------------------------------------------------------------- */
+
+.divider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 0; color: var(--ink-muted); }
+.divider::before,
+.divider::after { content: ""; flex: 1; border-top: 1px solid var(--divider); }
+
+/* ---- tabs on My bookings ----------------------------------------------------------- */
+
+.tabs { display: flex; gap: var(--space-1); margin: 0 0 var(--space-4); border-bottom: 1px solid var(--divider); }
 .tabs button {
   width: auto;
   margin: 0 0 -1px;
-  padding: 0.6rem 1rem;
-  color: #1d4ed8;
+  color: var(--accent);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
 }
-.tabs button:hover { background: #e8eefc; }
-.tabs button[aria-selected="true"] { color: #1c1c1c; font-weight: 600; background: #fff; border-color: #d0d4da #d0d4da #fff; }
+.tabs button:hover { background: var(--accent-soft); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; background: var(--surface); border-color: var(--divider) var(--divider) var(--surface); }

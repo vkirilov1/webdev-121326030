@@ -68,6 +68,7 @@ async function loadBookings() {
   if (result.signedOut) return;
   if (!result.ok) {
     statusBox.textContent = 'Could not load your bookings. Reload the page to try again.';
+    list.replaceChildren(); // the loading placeholders go too
     return;
   }
   lastBookings = result.data.bookings;

@@ -64,6 +64,7 @@ async function loadLabs() {
   if (labsResult.signedOut || bookingsResult.signedOut) return;
   if (!labsResult.ok) {
     statusBox.textContent = 'Could not load the laboratory sessions. Reload the page to try again.';
+    list.replaceChildren(); // the loading placeholders go too
     return;
   }
   const labs = availableLabs(labsResult.data.labs);

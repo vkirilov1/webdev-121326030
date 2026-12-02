@@ -52,8 +52,8 @@ Built:
 - Google: "Sign in with Google" on /login, the OAuth 2.0 authorization-code flow with state and PKCE (S256), written with fetch in `src/clients/googleOAuthClient.js` and `src/routes/googleAuthRoutes.js`. /start keeps a random state and the PKCE verifier in a ten-minute HttpOnly, SameSite=Lax cookie and sends the browser to Google; /callback refuses any state that does not match that cookie before it exchanges the code, sends the verifier and the client secret from the server, checks the ID token's issuer, audience and expiry, and starts a normal session. The redirect URI is `${PUBLIC_BASE_URL}/api/auth/google/callback`. Without GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL the button is replaced by a note.
 - Linking (one person, one account), in `authService.loginWithGoogle`: a Google account is recognised by Google's permanent account id (`sub`), not by its email. A Google account seen for the first time is linked to the existing account with the same email only when Google says the email is verified; otherwise, with a verified email, a new student account without a password is created. An unverified email never links or creates anything, and an account already linked to one Google account is never moved to another.
 
-Planned (not built yet):
-- Registration: students create their own account with email and password (AC-2).
+Not built, on purpose:
+- Email-and-password registration. A student gets an account by signing in with Google (AC-2). The app sends no email, so it could not check that a registering person owns the address; anyone could register someone else's address with their own password, and the linking rule above would later attach that person's Google sign-in to an account whose password the impostor knows (account pre-hijacking). Building it needs email verification first.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -87,7 +87,6 @@ Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code fr
      - Admin (/admin): a form that creates or edits a session, and the list of every session with "Booked n of m", its status (Upcoming, In progress, Ended), Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
      - The nav fits the role: students see My bookings, admins see Admin.
 - Screens planned (not built yet):
-     - Registration: student account creation (AC-2).
      - Lab Details: one session on its own page. The lab list already shows every detail the database holds, so this waits for more data (room, description).
      - Admin booking management: seeing and cancelling students' bookings.
 
@@ -136,7 +135,7 @@ Where the code does not match this layering:
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
 - [AC-1] A visitor who attempts to access the laboratory booking page without signing in is redirected to /login, and no booking information is displayed.
-- [AC-2] A student who registers with valid information sees a registration success message, and a new user record appears in the users table with their password stored as a hash.
+- [AC-2] A visitor without an account who signs in with Google gets a new student account and lands on the lab list, and a new row in the users table holds their email, their Google account id and no password. (Rewritten in Exercise 4: there is no email-and-password registration; see Spec vs result.)
 - [AC-3] A student who signs in with valid credentials is redirected to the laboratory booking page and can access the available laboratory sessions.
 - [AC-4] A student who signs in with an incorrect password sees an error message, remains on the login page, and no authenticated session is created.
 - [AC-5] A student who views available laboratory sessions sees each session's laboratory name, date, time slot, and number of available places.
@@ -196,7 +195,7 @@ Where the code does not match this layering:
 | Criterion | Test |
 | --- | --- |
 | AC-1 | test/auth.test.js, test/bookingPages.test.js: refused or redirected to /login without a session |
-| AC-2 | not built yet (registration) |
+| AC-2 | test/googleAuth.test.js: a new Google user gets a student account with no password and lands on /labs |
 | AC-3 | test/auth.test.js: valid credentials sign in with an HttpOnly session cookie |
 | AC-4 | test/auth.test.js: a wrong password gets 401, no cookie, no session |
 | AC-5 | test/bookingRoutes.test.js: available places drop with each active booking |
@@ -273,7 +272,10 @@ Slice 6, found on the live site
 - Missed: AC-42 moved finished bookings to Previous, but /labs still listed sessions that had ended, and a finished session the student had booked said "Booked" because that check came before "Started". Seen on the live site on 2026-12-02 at 20:30 for Physics Lab B (13:00 to 15:00 that day).
 - Changed: added AC-43. The fix is not a step that runs on page load and moves bookings: Previous is already worked out per student from the clock each time My bookings loads, so it is right for every student who booked the session. What changed is that /labs hides sessions that have ended, the time check comes before the booked check, and the admin page shows each session's status.
 
+AC-2, rewritten in Exercise 4
+- Changed: AC-2 described email-and-password registration with a success message. It now says a new student gets an account by signing in with Google, which AC-39's test already checks (now titled with AC-2 as well). Reason: without sending email the app cannot verify that a registering person owns the address, and with the Google linking rule that allows account pre-hijacking. Before this change the self-check counted AC-2 as tested only because "AC-2" is part of "AC-20" to "AC-29" in test titles; no test was about registration.
+
 Not built yet (planned for later exercises)
-- Registration (AC-2), as described under Auth.
+- Email-and-password registration, which needs email verification first (see Auth).
 - The Lab Details screen and admin booking management, as described under UI.
 - Modifying a booking (the Goals mention it): today a student cancels and books another session.

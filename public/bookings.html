@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>My bookings - Lab booking</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
@@ -25,7 +26,7 @@
     </div>
     <p id="status" role="status">Loading…</p>
     <p id="empty" hidden><span id="empty-text"></span> <a id="empty-link" href="/labs">Book a laboratory session.</a></p>
-    <ul id="bookings" class="labs" role="tabpanel"></ul>
+    <ul id="bookings" class="labs" role="tabpanel"><li class="lab skeleton" aria-hidden="true"></li><li class="lab skeleton" aria-hidden="true"></li><li class="lab skeleton" aria-hidden="true"></li></ul>
   </main>
   <script src="/js/ui.js"></script>
   <script src="/js/bookings.js"></script>

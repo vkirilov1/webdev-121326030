@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>Available laboratories - Lab booking</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
@@ -24,7 +25,7 @@
       <h3 id="suggest-title">Suggest a session for me</h3>
       <form id="suggest-form" novalidate>
         <label for="suggest-request">What suits you? For example: "chemistry, Thursday morning".</label>
-        <textarea id="suggest-request" name="request" rows="2" minlength="3" maxlength="300" style="min-height: 100px; max-height: 300px;" required></textarea>
+        <textarea id="suggest-request" name="request" rows="2" minlength="3" maxlength="300" required></textarea>
         <p id="suggest-error" class="error" role="alert" hidden></p>
         <button id="suggest-button" type="submit">Suggest</button>
       </form>
@@ -33,7 +34,7 @@
     </section>
 
     <p id="status" role="status">Loading…</p>
-    <ul id="labs" class="labs"></ul>
+    <ul id="labs" class="labs"><li class="lab skeleton" aria-hidden="true"></li><li class="lab skeleton" aria-hidden="true"></li><li class="lab skeleton" aria-hidden="true"></li></ul>
   </main>
   <script src="/js/ui.js"></script>
   <script src="/js/labs.js"></script>

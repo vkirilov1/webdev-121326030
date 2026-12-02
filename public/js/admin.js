@@ -81,6 +81,7 @@ async function loadSessions() {
   if (result.signedOut) return;
   if (!result.ok) {
     statusBox.textContent = 'Could not load the lab sessions. Reload the page to try again.';
+    list.replaceChildren(); // the loading placeholders go too
     return;
   }
   const { labs } = result.data;

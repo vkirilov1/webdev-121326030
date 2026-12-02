@@ -115,3 +115,18 @@ Plan
 - Checkpoints: two students who booked a session that ended both find it under their own Previous and a third finds it nowhere; letting /labs keep ended sessions fails a test, and so does putting "Booked" back before "Started"
 - Went wrong: the AC-42 change fixed My bookings but not the lab list; only looking at the live site showed it
 - Changed by hand:
+
+## 2026-12-02 · Exercise 4: UI checklist fixes (code only; the ticks in docs/UI.md are mine)
+- Goal: make the docs/UI.md items that failed in the code demonstrable: one spacing and type scale, a visible focus ring, 44 px touch targets, 4.5:1 text contrast, no jumping while lists load
+- Delegated: rewrite of public/css/styles.css around design tokens (same selectors, no markup changes), loading placeholders in the three lists, a color-scheme meta tag, test/uiChecklist.test.js
+- Checkpoints: the test computes the WCAG contrast of every text/background pair from the tokens (grey labels 7.5:1 on white, 6.6:1 on an ended card; focus ring 5.0:1 on white, 4.6:1 on the page) and fails on any rem typed outside the tokens, any `outline: none`, any opacity-faded text or any inline style; 176 tests pass; I still have to look at every page myself at 380, 768 and 1280 px and with the keyboard before ticking anything
+- Went wrong: (1) ended-session cards were faded with opacity 0.7, which put grey text at about 3.5:1, below the 4.5:1 minimum; now a tinted background. (2) My first focus-ring test demanded contrast against the blue buttons and failed (about 1.2:1); the ring is drawn 2 px outside the element, on the card or page behind it, so it is now measured against those
+- Decisions: dark mode left out for now (to be written in docs/UI.md by me); the pages declare `color-scheme: light` so browsers do not darken form controls on their own. Skeleton animation stops under prefers-reduced-motion
+- Changed by hand: my textarea height fix (min-height 100px, max-height 300px) moved from an inline style into the stylesheet, same values
+
+## 2026-12-02 · AC-2 rewritten: accounts come from Google sign-in
+- Goal: decide AC-2 (email-and-password registration), the last criterion with no feature behind it
+- Decision (mine, on the agent's recommendation): no password registration. A student gets an account by signing in with Google, which already works (AC-39). Password registration without email verification would allow account pre-hijacking: someone registers another person's address with their own password, and the verified-email linking rule later attaches the real owner's Google sign-in to that account
+- What changed: AC-2's text in SPEC.md; Auth lists registration under "Not built, on purpose" with the reason; the Registration screen is gone from the planned screens; the AC-39 test that already proves it is now titled "AC-2 AC-39"; Spec vs result explains the change
+- Went wrong: the self-check had reported AC-2 as tested all along, because it looks for the text "AC-2" and every title from AC-20 to AC-29 contains it. No test was about registration until this change. Found while checking the traceability, not by the check
+- Changed by hand:
