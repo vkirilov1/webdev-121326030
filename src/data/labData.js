@@ -14,6 +14,7 @@ const SESSION_COLUMNS = `s.id,
             to_char(s.end_time, 'HH24:MI') AS end_time,
             s.capacity,
             (s.session_date + s.start_time) <= ${SOFIA_NOW} AS has_started,
+            (s.session_date + s.end_time) <= ${SOFIA_NOW} AS has_ended,
             (SELECT count(*)::int
                FROM bookings b
               WHERE b.lab_session_id = s.id AND b.status = 'active') AS taken`;

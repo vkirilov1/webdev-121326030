@@ -82,9 +82,9 @@ Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code fr
 - Validation: the browser checks input first (the suggestion text, the admin form) so the user gets an answer at once; the server checks everything again, and its answer is the one that counts.
 - Screens built:
      - Login (/login): email and password, or "Sign in with Google"; a failed Google sign-in comes back here with a sentence saying why.
-     - Available laboratories (/labs): every session with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
+     - Available laboratories (/labs): the sessions that have not ended, with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
      - My bookings (/bookings): two tabs, Upcoming (sessions not ended yet, soonest first, Cancel for active ones that have not started, after a confirmation) and Previous (sessions that have ended, most recent first, Finished or Cancelled); each tab shows its count, and #previous opens the second. Switching tabs needs no new request. Admins are sent to /labs.
-     - Admin (/admin): a form that creates or edits a session, and the list of sessions with "Booked n of m", Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
+     - Admin (/admin): a form that creates or edits a session, and the list of every session with "Booked n of m", its status (Upcoming, In progress, Ended), Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
      - The nav fits the role: students see My bookings, admins see Admin.
 - Screens planned (not built yet):
      - Registration: student account creation (AC-2).
@@ -189,6 +189,7 @@ Where the code does not match this layering:
 
 ### Slice 6: previous bookings
 - [AC-42] My bookings has two tabs. Upcoming lists the bookings whose session has not ended yet, soonest first, including one in progress ("In progress, can no longer be cancelled"). Previous lists the bookings whose session has ended (its end time has passed in Sofia time), most recent first, each marked Finished or Cancelled and none with a Cancel button. Each tab shows its count, and an empty tab says why it is empty.
+- [AC-43] Available laboratories (/labs) lists only sessions that have not ended. A session that has ended is gone from it for everyone, and each student who booked it finds it under their own Previous tab; nothing is moved, both pages compare the session's times with the clock when they load. A session in progress stays listed and can no longer be booked: its button says "Booked, in progress" to a student who holds a place and "Started" to anyone else. The admin page still lists every session, each marked Upcoming, In progress or Ended.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -236,6 +237,7 @@ Where the code does not match this layering:
 | AC-40 | test/googleAuth.test.js: wrong state, cancel, refused code, bad ID token, timeout and no configuration all sign nobody in |
 | AC-41 | test/googleAuth.test.js: linking by verified email only, one account, no takeover, no password for Google-only accounts |
 | AC-42 | test/bookingPages.test.js: ended bookings under Previous, in-progress under Upcoming, order, labels, tabs and empty messages |
+| AC-43 | test/bookingPages.test.js: ended sessions leave /labs and sit under each booker's Previous; in-progress label; admin status |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -266,6 +268,10 @@ Exercise 4: deployment and Google sign-in
 Slice 6 (previous bookings)
 - Passed: AC-42. A booking moves to Previous when its session's end time has passed, judged by the same Sofia clock as "started"; making "ended" use the start time instead fails two tests.
 - Changed: the idea was to hide bookings that are in progress; they stay under Upcoming, marked "In progress", because that needs less code than hiding them and a student in the lab can still see the booking. The AC-28 page test expected "Started, can no longer be cancelled" for a session that ended yesterday; such a booking is now "Finished" under Previous, so the test now checks a session that is really in progress.
+
+Slice 6, found on the live site
+- Missed: AC-42 moved finished bookings to Previous, but /labs still listed sessions that had ended, and a finished session the student had booked said "Booked" because that check came before "Started". Seen on the live site on 2026-12-02 at 20:30 for Physics Lab B (13:00 to 15:00 that day).
+- Changed: added AC-43. The fix is not a step that runs on page load and moves bookings: Previous is already worked out per student from the clock each time My bookings loads, so it is right for every student who booked the session. What changed is that /labs hides sessions that have ended, the time check comes before the booked check, and the admin page shows each session's status.
 
 Not built yet (planned for later exercises)
 - Registration (AC-2), as described under Auth.

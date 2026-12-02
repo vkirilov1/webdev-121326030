@@ -106,3 +106,12 @@ Plan
 - Went wrong: (1) my first rewrite of the old AC-28 page test cut it at the `});` of an inner call and left five lines behind, which broke the file's syntax; fixed by hand. (2) The new "just ended" test sessions started 120 minutes back, which would break the end-after-start rule when the suite runs between midnight and 02:00; now 3 minutes
 - Changed evidence: the AC-28 page test expected "Started, can no longer be cancelled" for a session that ended yesterday; it now checks a session in progress ("In progress, can no longer be cancelled"), and the finished case is covered by the AC-42 tests
 - Changed by hand:
+
+## 2026-12-02 · Ended sessions leave the lab list (AC-43)
+- Goal: what the live site showed at 20:30 Sofia time: Chemistry Lab A (1 December) said "Started" and Physics Lab B (13:00 to 15:00 that day, booked) said "Booked", although both were over
+- Diagnosis: the time logic was right; two things were missing. /labs listed every session, ended ones included, and the button checked "booked" before "started". The proposal was a check on page load that moves past bookings to the Previous tab of whoever booked them; that is already what happens, without moving anything: Previous is computed per student from the clock each time My bookings loads (AC-42), so every booker sees it, and one user's page load could not update anyone else's view anyway
+- Delegated: has_ended on the lab list, the /labs filter, the label order, the admin status line, tests, SPEC.md
+- Decisions: the API still returns ended sessions (marked hasEnded) because the admin page needs them; /labs filters them in public/js/ui.js (availableLabs). A session in progress stays on /labs, unbookable: "Booked, in progress" for a student with a place, "Started" for others
+- Checkpoints: two students who booked a session that ended both find it under their own Previous and a third finds it nowhere; letting /labs keep ended sessions fails a test, and so does putting "Booked" back before "Started"
+- Went wrong: the AC-42 change fixed My bookings but not the lab list; only looking at the live site showed it
+- Changed by hand:

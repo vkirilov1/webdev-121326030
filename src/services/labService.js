@@ -25,6 +25,8 @@ function toLab(session) {
     endTime: session.end_time,
     capacity: session.capacity,
     hasStarted: session.has_started,
+    // Over: /labs no longer offers it, and every booking for it is under its owner's Previous tab.
+    hasEnded: session.has_ended,
     // Never below zero, even if capacity is lowered below the bookings already made.
     availablePlaces: Math.max(0, session.capacity - session.taken),
   };

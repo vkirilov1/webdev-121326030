@@ -1,6 +1,6 @@
 'use strict';
 
-// Uses ui.js: callApi, showMessage, bookAction, bookedMessage, suggestionSource, validateSuggestRequest.
+// Uses ui.js: callApi, showMessage, bookAction, bookedMessage, availableLabs, suggestionSource, validateSuggestRequest.
 
 const statusBox = document.getElementById('status');
 const notice = document.getElementById('notice');
@@ -66,12 +66,12 @@ async function loadLabs() {
     statusBox.textContent = 'Could not load the laboratory sessions. Reload the page to try again.';
     return;
   }
-  const { labs } = labsResult.data;
+  const labs = availableLabs(labsResult.data.labs);
   // If the bookings could not be loaded, the server still refuses a duplicate with a clear message.
   const mine = bookingsResult.ok ? bookingsResult.data.bookings : [];
   const bookedIds = new Set(mine.filter((b) => b.status === 'active').map((b) => b.labSessionId));
   list.replaceChildren(...labs.map((lab) => renderLab(lab, bookedIds)));
-  statusBox.textContent = labs.length === 0 ? 'No laboratory sessions are available right now.' : '';
+  statusBox.textContent = labs.length === 0 ? 'There are no upcoming laboratory sessions right now.' : '';
 }
 
 // ---- Suggest a session -------------------------------------------------------

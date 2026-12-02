@@ -28,11 +28,26 @@ function cancelledMessage(booking) {
 }
 
 // The Book button for one session on /labs. bookedIds: the sessions this student already holds.
+// Time first: a session that has started can no longer be booked, whoever holds a place in it.
 function bookAction(lab, bookedIds) {
+  if (lab.hasStarted) return { label: bookedIds.has(lab.id) ? 'Booked, in progress' : 'Started', disabled: true };
   if (bookedIds.has(lab.id)) return { label: 'Booked', disabled: true };
-  if (lab.hasStarted) return { label: 'Started', disabled: true };
   if (lab.availablePlaces <= 0) return { label: 'Full', disabled: true };
   return { label: 'Book', disabled: false };
+}
+
+// /labs offers only sessions that have not ended. One that has ended is gone from the list for
+// everyone; whoever booked it finds it under My bookings, Previous. Nothing is moved: both
+// pages compare the session's times with the clock each time they load.
+function availableLabs(labs) {
+  return labs.filter((lab) => !lab.hasEnded);
+}
+
+// The admin page lists every session, with where it stands in time.
+function sessionPhase(lab) {
+  if (lab.hasEnded) return 'Ended';
+  if (lab.hasStarted) return 'In progress';
+  return 'Upcoming';
 }
 
 // Whether a booking on /bookings gets a Cancel button, and what is shown instead.
@@ -176,6 +191,7 @@ function showMessage(box, text, kind) {
 if (typeof module !== 'undefined') {
   module.exports = {
     describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage,
+    availableLabs, sessionPhase,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
     validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook, googleErrorMessage,
   };

@@ -206,3 +206,50 @@ test('AC-24 a busy database is shown as a readable message, and unknown failures
   assert.equal(ui.describeFailure(400, null), 'Something went wrong. Please try again.');
   assert.equal(ui.describeFailure(403, { error: 'You can only cancel your own bookings.' }), 'You can only cancel your own bookings.');
 });
+
+test('AC-43 a session that has ended leaves /labs for everyone and is under Previous for each student who booked it', async () => {
+  const ana = await t.newSignedInStudent();
+  const boris = await t.newSignedInStudent();
+  const other = await t.newSignedInStudent();
+  const ended = await t.newSession({ daysFromToday: -1 });
+  const upcoming = await t.newSession({ daysFromToday: 2 });
+  for (const s of [ana, boris]) {
+    await t.pool.query('INSERT INTO bookings (user_id, lab_session_id) VALUES ($1, $2)', [s.id, ended.id]);
+  }
+
+  const { labs } = await (await t.request('GET', '/api/labs', { cookie: other.cookie })).json();
+  assert.equal(labs.find((l) => l.id === ended.id).hasEnded, true, 'the API still knows the session, marked ended');
+  const shown = ui.availableLabs(labs).map((l) => l.id);
+  assert.ok(!shown.includes(ended.id), 'gone from /labs');
+  assert.ok(shown.includes(upcoming.id), 'the upcoming one is still offered');
+
+  for (const s of [ana, boris]) {
+    const { previous, upcoming: first } = ui.splitBookings(await myBookings(s));
+    assert.deepEqual(previous.map((b) => b.labSessionId), [ended.id], 'under their own Previous');
+    assert.equal(first.length, 0);
+  }
+  assert.equal((await myBookings(other)).length, 0, 'a student who did not book it sees it nowhere');
+});
+
+test('AC-43 a session in progress stays on /labs, can no longer be booked, and tells its students they hold a place', async () => {
+  const student = await t.newSignedInStudent();
+  const sessionId = await bookingAround(student, 1, 1); // started a minute ago, ends in a minute
+  const { labs } = await (await t.request('GET', '/api/labs', { cookie: student.cookie })).json();
+  const lab = labs.find((l) => l.id === sessionId);
+  assert.deepEqual([lab.hasStarted, lab.hasEnded], [true, false]);
+  assert.ok(ui.availableLabs(labs).some((l) => l.id === sessionId), 'still listed while it runs');
+
+  assert.deepEqual(ui.bookAction(lab, new Set([sessionId])), { label: 'Booked, in progress', disabled: true });
+  assert.deepEqual(ui.bookAction(lab, new Set()), { label: 'Started', disabled: true });
+  assert.deepEqual(ui.bookAction({ ...lab, hasStarted: false }, new Set([sessionId])), { label: 'Booked', disabled: true });
+});
+
+test('AC-43 the /labs script lists only available sessions; the admin page lists all, with where each stands', async () => {
+  const labsScript = await (await t.request('GET', '/js/labs.js')).text();
+  assert.match(labsScript, /const labs = availableLabs\(labsResult\.data\.labs\)/);
+  const adminScript = await (await t.request('GET', '/js/admin.js')).text();
+  assert.match(adminScript, /detail\('Status', sessionPhase\(lab\)\)/);
+  assert.equal(ui.sessionPhase({ hasStarted: false, hasEnded: false }), 'Upcoming');
+  assert.equal(ui.sessionPhase({ hasStarted: true, hasEnded: false }), 'In progress');
+  assert.equal(ui.sessionPhase({ hasStarted: true, hasEnded: true }), 'Ended');
+});

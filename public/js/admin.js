@@ -1,6 +1,6 @@
 'use strict';
 
-// Uses ui.js: callApi, showMessage, validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage.
+// Uses ui.js: callApi, showMessage, sessionPhase, validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage.
 
 const notice = document.getElementById('notice');
 const statusBox = document.getElementById('status');
@@ -43,7 +43,7 @@ function detail(label, value) {
 
 function renderSession(lab) {
   const item = document.createElement('li');
-  item.className = lab.hasStarted ? 'lab inactive' : 'lab';
+  item.className = lab.hasEnded ? 'lab inactive' : 'lab';
   const title = document.createElement('h3');
   title.textContent = lab.name;
   const booked = lab.capacity - lab.availablePlaces;
@@ -51,7 +51,8 @@ function renderSession(lab) {
   facts.append(
     detail('Date', lab.date),
     detail('Time slot', `${lab.startTime}–${lab.endTime}`),
-    detail('Booked', `${booked} of ${lab.capacity}`)
+    detail('Booked', `${booked} of ${lab.capacity}`),
+    detail('Status', sessionPhase(lab))
   );
   const actions = document.createElement('div');
   actions.className = 'actions';
