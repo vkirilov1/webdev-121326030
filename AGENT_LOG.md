@@ -87,3 +87,13 @@ Plan
 - The pg driver prints an SSL warning at start-up because the Neon string says sslmode=require; harmless (it already verifies the certificate), and sslmode=verify-full in Render's DATABASE_URL silences it
 - False claims about the deployment: (1) the agent said `docker run --env-file .env` would reach the local database; false, `localhost` inside a container is the container itself. (2) Its first default Gemini model, gemini-2.5-flash-lite, answered 404: Google no longer gives the 2.5 models to new keys. (3) Before the deploy it suggested Neon's pooled connection might reject the time zone start-up option; never confirmed either way, because the code stopped depending on it before the deploy
 - Changed by hand: created the Neon project (Frankfurt) and put its string and both seed passwords in .env; created the Render service and typed every real value into its Environment
+
+## 2026-12-02 · Exercise 4, step 4: sign in with Google
+- Goal: "Sign in with Google" that works on the live URL, with state and PKCE, and the account-linking rule from SPEC.md (AC-39 to AC-41)
+- Delegated: migration 005 (password optional, google_sub), the Google client, the routes, loginWithGoogle in the auth service, the login page button and messages, tests
+- Autonomy: the auth service, the migration and package-level changes went through permission prompts
+- Checkpoints: the real client and routes run in the tests with only Google's token endpoint faked; removing the state check fails the AC-40 test, removing the verified-email rule fails the AC-41 test; coverage gate 100% on services
+- Decisions: no OAuth library; the state and the PKCE verifier live in a ten-minute HttpOnly, SameSite=Lax cookie scoped to /api/auth/google and are used once; the ID token comes straight from Google's token endpoint over HTTPS, so its claims (issuer, audience, expiry) are checked and its signature is not; a Google account is recognised by its permanent id, not its email; an unverified email never links or creates an account; new Google users are students
+- Went wrong: the first test run passed but the service gate failed at 97.8% branches: the "another sign-in created the account a moment ago" path only ran when two parallel requests happened to collide; a deterministic test now covers it
+- Live check: (fill in) sign in with Google on https://webdev-121326030.onrender.com in a private window, with the client id, secret and PUBLIC_BASE_URL set in Render
+- Changed by hand: created the OAuth client and added the Render callback as an authorized redirect URI; typed the client id and secret into Render

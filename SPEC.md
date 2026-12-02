@@ -49,10 +49,11 @@ Built:
 - Roles: `student` or `admin` in the users table, read through the session on every request, never taken from the request. Students browse, book and cancel; admins create, edit and delete lab sessions and cannot book (AC-38). Guards: `requireAuth` (401) and `requireAdmin` (403) for the API, `requireAuthPage`, `requireAdminPage` and `requireStudentPage` (redirects) for pages, all in `src/middleware/requireAuth.js`.
 - Accounts: `npm run db:seed` creates `student@example.com` and `admin@example.com`.
 
+- Google: "Sign in with Google" on /login, the OAuth 2.0 authorization-code flow with state and PKCE (S256), written with fetch in `src/clients/googleOAuthClient.js` and `src/routes/googleAuthRoutes.js`. /start keeps a random state and the PKCE verifier in a ten-minute HttpOnly, SameSite=Lax cookie and sends the browser to Google; /callback refuses any state that does not match that cookie before it exchanges the code, sends the verifier and the client secret from the server, checks the ID token's issuer, audience and expiry, and starts a normal session. The redirect URI is `${PUBLIC_BASE_URL}/api/auth/google/callback`. Without GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL the button is replaced by a note.
+- Linking (one person, one account), in `authService.loginWithGoogle`: a Google account is recognised by Google's permanent account id (`sub`), not by its email. A Google account seen for the first time is linked to the existing account with the same email only when Google says the email is verified; otherwise, with a verified email, a new student account without a password is created. An unverified email never links or creates anything, and an account already linked to one Google account is never moved to another.
+
 Planned (not built yet):
-- Registration: students create their own account (AC-2).
-- Provider: Google Sign-In using the OAuth 2.0 authorization-code flow, handled by the Express backend.
-- Linking: a Google account is linked to an existing local account only when Google confirms the email address is verified, so one verified email is always one account, never two.
+- Registration: students create their own account with email and password (AC-2).
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -80,14 +81,13 @@ Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code fr
 - Every screen has four states: loading ("Loading…", buttons that say "Booking…", "Thinking…"), empty (what the list is for and what to do next), error (a sentence, never a raw body; a 503 says the system is busy) and success (a confirmation that names the session, and the list reloads).
 - Validation: the browser checks input first (the suggestion text, the admin form) so the user gets an answer at once; the server checks everything again, and its answer is the one that counts.
 - Screens built:
-     - Login (/login): email and password.
+     - Login (/login): email and password, or "Sign in with Google"; a failed Google sign-in comes back here with a sentence saying why.
      - Available laboratories (/labs): every session with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
      - My bookings (/bookings): the student's bookings with status, and Cancel for active ones that have not started, after a confirmation. Admins are sent to /labs.
      - Admin (/admin): a form that creates or edits a session, and the list of sessions with "Booked n of m", Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
      - The nav fits the role: students see My bookings, admins see Admin.
 - Screens planned (not built yet):
      - Registration: student account creation (AC-2).
-     - Login with Google.
      - Lab Details: one session on its own page. The lab list already shows every detail the database holds, so this waits for more data (room, description).
      - Admin booking management: seeing and cancelling students' bookings.
 
@@ -182,6 +182,11 @@ Where the code does not match this layering:
 - [AC-37] A session with the same name, date and start time as another is refused with 409, and an edit that would set the capacity below the session's active bookings is refused with 409 and leaves it unchanged.
 - [AC-38] An administrator cannot book a lab session: through the website, the API or an MCP tool the booking is refused with 403 ("Only students can book lab sessions.") and nothing is saved. The administrator's screens show the lab list without Book buttons or the suggestion box, and no My bookings link; opening /bookings sends them to /labs.
 
+### Slice 5: sign in with Google
+- [AC-39] A visitor who clicks "Sign in with Google" is sent to Google with a fresh state and a PKCE challenge, and after choosing an account comes back signed in on /labs; a person new to the app gets a student account with no password, and the code is exchanged with the matching PKCE verifier.
+- [AC-40] A callback the browser did not start (a state that does not match, or no attempt cookie), a sign-in cancelled at Google, a code Google refuses, an ID token for another client or past its expiry, or Google not answering, signs nobody in: the user is back on /login with a sentence saying why, and the code is never exchanged when the state is wrong.
+- [AC-41] Signing in with Google as someone who already has an account with the same email, verified by Google, links the two: still one account, with its role and password; next time it is recognised by the Google account even if the email changed. An email Google has not verified never links or creates an account, an account linked to one Google account is not taken over by another, and a Google-only account cannot sign in with a password.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -224,6 +229,9 @@ Where the code does not match this layering:
 | AC-36 | test/adminLabs.test.js, test/labService.test.js: invalid details 400 |
 | AC-37 | test/adminLabs.test.js, test/labService.test.js: duplicates and capacity below bookings 409 |
 | AC-38 | test/bookingService.test.js, test/bookingRoutes.test.js, test/mcp.test.js, test/adminLabs.test.js: admins cannot book, and their screens offer no booking |
+| AC-39 | test/googleAuth.test.js: the redirect to Google with state and PKCE; a new user signed in as a student |
+| AC-40 | test/googleAuth.test.js: wrong state, cancel, refused code, bad ID token, timeout and no configuration all sign nobody in |
+| AC-41 | test/googleAuth.test.js: linking by verified email only, one account, no takeover, no password for Google-only accounts |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -247,7 +255,11 @@ Slice 4 (administration) and CI
 - Missed: the first version let an administrator book sessions like a student and showed them My bookings; the spec never said who may book. Found by hand in review.
 - Changed: added AC-38 (booking is for students only, enforced in the booking service so the website, API and MCP tools all refuse an admin). AC-13 is a hard delete that removes the session's bookings with it (the spec allowed deletion or an inactive status); AC-35 to AC-37 were added for the refusals the original criteria did not cover. A seeded admin account, admin@example.com, was added.
 
+Exercise 4: deployment and Google sign-in
+- Passed: the app runs on Render (https://webdev-121326030.onrender.com) with its data in Neon; AC-39 to AC-41 in tests, with the real Google client and only Google's token endpoint faked. Removing the state check fails AC-40; removing the verified-email rule fails AC-41.
+- Changed: Google sign-in was in the spec from the start but planned; it is built now, with the linking rule the spec already described. AC-39 to AC-41 were added for it.
+
 Not built yet (planned for later exercises)
-- Registration (AC-2) and Google sign-in with account linking, as described under Auth.
+- Registration (AC-2), as described under Auth.
 - The Lab Details screen and admin booking management, as described under UI.
 - Modifying a booking (the Goals mention it): today a student cancels and books another session.

@@ -58,6 +58,22 @@ function validateSuggestRequest(text) {
   return '';
 }
 
+// ---- sign-in with Google --------------------------------------------------------
+
+// The callback sends the browser to /login?error=<reason> when Google sign-in did not work.
+const GOOGLE_ERRORS = {
+  google_unavailable: 'Signing in with Google is not set up on this server.',
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_state: 'That sign-in link was not started here or has expired. Try again.',
+  google_failed: 'Google sign-in did not work. Try again in a moment.',
+  google_unverified: 'Google has not verified that email address, so it cannot be used to sign in here.',
+  google_conflict: 'That email address already belongs to an account linked to a different Google account.',
+};
+
+function googleErrorMessage(reason) {
+  return Object.hasOwn(GOOGLE_ERRORS, reason) ? GOOGLE_ERRORS[reason] : '';
+}
+
 // ---- admin ---------------------------------------------------------------------
 
 // The server's rules, checked first in the browser so the admin gets an answer at once.
@@ -143,6 +159,6 @@ if (typeof module !== 'undefined') {
   module.exports = {
     describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
-    validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook,
+    validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook, googleErrorMessage,
   };
 }

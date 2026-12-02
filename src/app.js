@@ -10,6 +10,8 @@ const pageRoutes = require('./routes/pageRoutes');
 const recommendationRoutes = require('./routes/recommendationRoutes');
 const { createRecommendService } = require('./services/recommendService');
 const { createGeminiClient } = require('./clients/geminiClient');
+const { createGoogleClient } = require('./clients/googleOAuthClient');
+const googleAuthRoutes = require('./routes/googleAuthRoutes');
 const { DatabaseBusyError } = require('./data/errors');
 const healthService = require('./services/healthService');
 
@@ -44,6 +46,8 @@ function errorHandler(err, req, res, next) {
 function createApp(options = {}) {
   const modelClient = 'modelClient' in options ? options.modelClient : createGeminiClient();
   const recommendService = createRecommendService({ modelClient });
+  // options.googleClient: tests pass one with a fake fetch, or null for "not configured".
+  const googleClient = 'googleClient' in options ? options.googleClient : createGoogleClient();
 
   const app = express();
 
@@ -57,6 +61,7 @@ function createApp(options = {}) {
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
 
+  app.use('/api/auth/google', googleAuthRoutes(googleClient));
   app.use('/api/auth', authRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/labs', labRoutes);

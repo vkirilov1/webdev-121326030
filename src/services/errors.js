@@ -16,6 +16,17 @@ class InvalidCredentialsError extends Error {
   }
 }
 
+// Google confirmed who the person is, but the app will not sign them in that way.
+// reason: google_unverified (Google has not verified the email, so it cannot be trusted to link
+// or create an account) or google_conflict (the account is linked to another Google account).
+class GoogleSignInRefusedError extends Error {
+  constructor(reason) {
+    super(`Google sign-in refused: ${reason}`);
+    this.name = 'GoogleSignInRefusedError';
+    this.reason = reason;
+  }
+}
+
 // The request is well formed but asks for something that is not there.
 class NotFoundError extends Error {
   constructor(message) {
@@ -116,6 +127,7 @@ class CapacityBelowBookingsError extends ConflictError {
 module.exports = {
   ValidationError,
   InvalidCredentialsError,
+  GoogleSignInRefusedError,
   NotFoundError,
   SessionStartedError,
   CancelAfterStartError,

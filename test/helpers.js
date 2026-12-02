@@ -14,7 +14,7 @@ const PASSWORD = 'correct horse battery';
 // appOptions go to createApp. The model is always a fake or null in tests, never the real one.
 async function startTestApp(appOptions = {}) {
   await migrate();
-  const server = createApp({ modelClient: null, ...appOptions }).listen(0);
+  const server = createApp({ modelClient: null, googleClient: null, ...appOptions }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   const userIds = [];
   const sessionIds = [];

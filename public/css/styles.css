@@ -113,3 +113,18 @@ button:disabled { color: #555; background: #d9dce1; border-color: #d9dce1; curso
 .actions button { width: auto; flex: 1 1 auto; margin-top: 0.75rem; padding: 0.5rem 1rem; }
 button.danger { color: #b00020; background: #fff; border: 1px solid #b00020; }
 button.danger:hover { background: #fdecec; }
+
+.divider { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0 0; color: #555; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #d0d4da; }
+.button-link {
+  display: block;
+  margin-top: 1rem;
+  padding: 0.7rem;
+  font-size: 1rem;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.button-link.google { color: #1c1c1c; background: #fff; border: 1px solid #b5b9c0; }
+.button-link.google:hover { background: #f1f3f6; }
+.button-link[hidden] { display: none; }

@@ -20,7 +20,12 @@
       <p id="error" class="error" role="alert" hidden></p>
       <button type="submit">Sign in</button>
     </form>
+
+    <p class="divider"><span>or</span></p>
+    <a id="google-signin" class="button-link google" href="/api/auth/google/start">Sign in with Google</a>
+    <p id="google-unavailable" class="hint" hidden>Signing in with Google is not set up on this server.</p>
   </main>
+  <script src="/js/ui.js"></script>
   <script src="/js/login.js"></script>
 </body>
 </html>
