@@ -83,6 +83,7 @@ async function listMyBookings(userId) {
     startTime: row.start_time,
     endTime: row.end_time,
     hasStarted: row.has_started,
+    hasEnded: row.has_ended, // the session is over: My bookings shows it under Previous
     status: row.status,
     createdAt: row.created_at,
     cancelledAt: row.cancelled_at,

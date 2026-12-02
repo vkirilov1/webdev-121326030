@@ -97,3 +97,12 @@ Plan
 - Went wrong: the first test run passed but the service gate failed at 97.8% branches: the "another sign-in created the account a moment ago" path only ran when two parallel requests happened to collide; a deterministic test now covers it
 - Live check: (fill in) sign in with Google on https://webdev-121326030.onrender.com in a private window, with the client id, secret and PUBLIC_BASE_URL set in Render
 - Changed by hand: created the OAuth client and added the Render callback as an authorized redirect URI; typed the client id and secret into Render
+
+## 2026-12-02 · Previous bookings (AC-42)
+- Goal: bookings whose session is over leave the main list: My bookings gets an Upcoming and a Previous tab
+- Delegated: has_ended in the booking list query, the tab split and labels in public/js/ui.js, the tabs on /bookings, tests, SPEC.md
+- Decisions: "ended" is the session's end time in Sofia time (src/data/clock.js), so a booking moves at the moment the lab finishes. A booking in progress stays under Upcoming, marked "In progress, can no longer be cancelled", rather than being hidden: less code, and it does not vanish while the student is in the lab. Previous shows the most recent first; cancelled bookings go to the tab their session's time belongs to. The tabs are drawn from one request; #previous in the address opens the second tab
+- Checkpoints: making "ended" use the start time fails two tests; coverage gate 100% on services
+- Went wrong: (1) my first rewrite of the old AC-28 page test cut it at the `});` of an inner call and left five lines behind, which broke the file's syntax; fixed by hand. (2) The new "just ended" test sessions started 120 minutes back, which would break the end-after-start rule when the suite runs between midnight and 02:00; now 3 minutes
+- Changed evidence: the AC-28 page test expected "Started, can no longer be cancelled" for a session that ended yesterday; it now checks a session in progress ("In progress, can no longer be cancelled"), and the finished case is covered by the AC-42 tests
+- Changed by hand:

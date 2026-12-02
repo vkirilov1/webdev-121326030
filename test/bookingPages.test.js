@@ -5,8 +5,10 @@
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { startTestApp } = require('./helpers');
 const ui = require('../public/js/ui');
+const { SOFIA_NOW } = require('../src/data/clock');
 
 let t;
 
@@ -126,13 +128,76 @@ test('AC-9 the My bookings script cancels through the API, after asking, and sho
   assert.match(script, /showMessage\(notice, cancelledMessage\(booking\), 'success'\)/);
 });
 
-test('AC-28 a booking whose session has started shows no Cancel button but says why', async () => {
+// A session from `startsAgo` minutes ago (negative: in the future) to `endsIn` minutes from now,
+// in Sofia time, with a booking inserted directly (the API refuses to book a started session).
+async function bookingAround(student, startsAgo, endsIn) {
+  const session = await t.pool.query(
+    `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
+     SELECT $1, (${SOFIA_NOW} - make_interval(mins => $2))::date,
+            (${SOFIA_NOW} - make_interval(mins => $2))::time, (${SOFIA_NOW} + make_interval(mins => $3))::time, 5
+     RETURNING id`,
+    [`Around-now lab ${crypto.randomUUID().slice(0, 8)}`, startsAgo, endsIn]
+  );
+  t.track(session.rows[0].id);
+  await t.pool.query('INSERT INTO bookings (user_id, lab_session_id) VALUES ($1, $2)', [student.id, session.rows[0].id]);
+  return session.rows[0].id;
+}
+
+test('AC-28 a booking whose session is in progress shows no Cancel button but says why, under Upcoming', async () => {
   const student = await t.newSignedInStudent();
-  const session = await t.newSession({ daysFromToday: -1 });
-  await t.pool.query('INSERT INTO bookings (user_id, lab_session_id) VALUES ($1, $2)', [student.id, session.id]);
-  const [booking] = await myBookings(student);
-  assert.equal(booking.hasStarted, true);
-  assert.deepEqual(ui.cancelAction(booking), { canCancel: false, note: 'Started, can no longer be cancelled' });
+  const sessionId = await bookingAround(student, 1, 1); // started a minute ago, ends in a minute
+  const booking = (await myBookings(student)).find((b) => b.labSessionId === sessionId);
+  assert.deepEqual([booking.hasStarted, booking.hasEnded], [true, false]);
+  assert.deepEqual(ui.cancelAction(booking), { canCancel: false, note: 'In progress, can no longer be cancelled' });
+  assert.deepEqual(ui.splitBookings([booking]).upcoming, [booking], 'still under Upcoming while it runs');
+});
+
+test('AC-42 a booking whose session has ended moves to Previous, marked Finished or Cancelled', async () => {
+  const student = await t.newSignedInStudent();
+  const ended = await t.newSession({ daysFromToday: -1 });
+  const endedCancelled = await t.newSession({ daysFromToday: -2 });
+  const upcoming = await t.newSession({ daysFromToday: 3 });
+  const upcomingCancelled = await t.newSession({ daysFromToday: 4 });
+  const insert = (sessionId, status) => t.pool.query(
+    `INSERT INTO bookings (user_id, lab_session_id, status, cancelled_at)
+     VALUES ($1, $2, $3, CASE WHEN $3 = 'cancelled' THEN now() END)`,
+    [student.id, sessionId, status]
+  );
+  await insert(ended.id, 'active');
+  await insert(endedCancelled.id, 'cancelled');
+  await insert(upcoming.id, 'active');
+  await insert(upcomingCancelled.id, 'cancelled');
+
+  const { upcoming: first, previous } = ui.splitBookings(await myBookings(student));
+
+  assert.deepEqual(first.map((b) => b.labSessionId), [upcoming.id, upcomingCancelled.id], 'soonest first');
+  assert.deepEqual(previous.map((b) => b.labSessionId), [ended.id, endedCancelled.id], 'most recent first');
+  assert.deepEqual(previous.map((b) => ui.cancelAction(b).note), ['Finished', 'Cancelled']);
+  assert.ok(previous.every((b) => !ui.cancelAction(b).canCancel), 'nothing under Previous can be cancelled');
+});
+
+test('AC-42 a session that ended a minute ago is Previous; one that ends in a minute is not', async () => {
+  const student = await t.newSignedInStudent();
+  const justEnded = await bookingAround(student, 3, -1); // the end is one minute in the past
+  const nearlyOver = await bookingAround(student, 3, 1); // short windows: no crossing midnight except in its first minutes
+  const mine = await myBookings(student);
+  assert.equal(mine.find((b) => b.labSessionId === justEnded).hasEnded, true);
+  assert.equal(mine.find((b) => b.labSessionId === nearlyOver).hasEnded, false);
+});
+
+test('AC-42 My bookings has Upcoming and Previous tabs, and each says something when it is empty', async () => {
+  const student = await t.newSignedInStudent();
+  const html = await (await t.request('GET', '/bookings', { cookie: student.cookie })).text();
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /id="tab-upcoming"[^>]*role="tab"[^>]*aria-selected="true"/);
+  assert.match(html, /id="tab-previous"[^>]*role="tab"[^>]*aria-selected="false"/);
+  const script = await (await t.request('GET', '/js/bookings.js')).text();
+  assert.match(script, /const groups = splitBookings\(lastBookings\)/);
+  assert.match(script, /window\.location\.hash === '#previous'/);
+
+  assert.equal(ui.emptyTabMessage('upcoming', 0), 'You have no bookings yet.');
+  assert.equal(ui.emptyTabMessage('upcoming', 3), 'You have no upcoming bookings.');
+  assert.match(ui.emptyTabMessage('previous', 3), /moves here once its session has ended/);
 });
 
 test('AC-24 a busy database is shown as a readable message, and unknown failures as a general one', () => {

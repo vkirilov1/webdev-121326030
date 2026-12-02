@@ -19,9 +19,13 @@
   <main class="page">
     <h2>My bookings</h2>
     <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
+    <div class="tabs" role="tablist" aria-label="Bookings">
+      <button id="tab-upcoming" type="button" role="tab" aria-selected="true" aria-controls="bookings">Upcoming</button>
+      <button id="tab-previous" type="button" role="tab" aria-selected="false" aria-controls="bookings">Previous</button>
+    </div>
     <p id="status" role="status">Loading…</p>
-    <p id="empty" hidden>You have no bookings yet. <a href="/labs">Book a laboratory session.</a></p>
-    <ul id="bookings" class="labs"></ul>
+    <p id="empty" hidden><span id="empty-text"></span> <a id="empty-link" href="/labs">Book a laboratory session.</a></p>
+    <ul id="bookings" class="labs" role="tabpanel"></ul>
   </main>
   <script src="/js/ui.js"></script>
   <script src="/js/bookings.js"></script>

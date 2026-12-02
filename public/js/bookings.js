@@ -1,11 +1,18 @@
 'use strict';
 
-// Uses ui.js: callApi, showMessage, cancelAction, cancelledMessage.
+// Uses ui.js: callApi, showMessage, cancelAction, cancelledMessage, splitBookings, emptyTabMessage.
 
 const statusBox = document.getElementById('status');
 const notice = document.getElementById('notice');
 const emptyBox = document.getElementById('empty');
 const list = document.getElementById('bookings');
+const emptyText = document.getElementById('empty-text');
+const emptyLink = document.getElementById('empty-link');
+const tabs = { upcoming: document.getElementById('tab-upcoming'), previous: document.getElementById('tab-previous') };
+
+// The tab shown; #previous in the address opens Previous, so the link can be shared or reloaded.
+let currentTab = window.location.hash === '#previous' ? 'previous' : 'upcoming';
+let lastBookings = [];
 
 function detail(label, value) {
   const row = document.createElement('div');
@@ -63,10 +70,32 @@ async function loadBookings() {
     statusBox.textContent = 'Could not load your bookings. Reload the page to try again.';
     return;
   }
-  const { bookings } = result.data;
-  list.replaceChildren(...bookings.map(renderBooking));
+  lastBookings = result.data.bookings;
   statusBox.textContent = '';
-  emptyBox.hidden = bookings.length > 0;
+  showTab(currentTab);
+}
+
+// Draws one tab from the bookings already loaded: switching tabs needs no new request.
+function showTab(tab) {
+  currentTab = tab;
+  const groups = splitBookings(lastBookings);
+  for (const [name, button] of Object.entries(tabs)) {
+    button.setAttribute('aria-selected', String(name === tab));
+    button.textContent = `${name === 'upcoming' ? 'Upcoming' : 'Previous'} (${groups[name].length})`;
+  }
+  const shown = groups[tab];
+  list.replaceChildren(...shown.map(renderBooking));
+  list.setAttribute('aria-labelledby', tabs[tab].id);
+  emptyText.textContent = emptyTabMessage(tab, lastBookings.length);
+  emptyLink.hidden = tab === 'previous' && lastBookings.length > 0;
+  emptyBox.hidden = shown.length > 0;
+}
+
+for (const [name, button] of Object.entries(tabs)) {
+  button.addEventListener('click', () => {
+    history.replaceState(null, '', name === 'previous' ? '#previous' : window.location.pathname);
+    showTab(name);
+  });
 }
 
 document.getElementById('sign-out').addEventListener('click', async () => {

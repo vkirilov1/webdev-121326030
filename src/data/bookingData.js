@@ -100,6 +100,7 @@ async function listForStudent(userId) {
             to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time,
             (s.session_date + s.start_time) <= ${SOFIA_NOW} AS has_started,
+            (s.session_date + s.end_time) <= ${SOFIA_NOW} AS has_ended,
             b.status,
             b.created_at,
             b.cancelled_at

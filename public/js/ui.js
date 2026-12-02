@@ -38,8 +38,26 @@ function bookAction(lab, bookedIds) {
 // Whether a booking on /bookings gets a Cancel button, and what is shown instead.
 function cancelAction(booking) {
   if (booking.status === 'cancelled') return { canCancel: false, note: 'Cancelled' };
-  if (booking.hasStarted) return { canCancel: false, note: 'Started, can no longer be cancelled' };
+  if (booking.hasEnded) return { canCancel: false, note: 'Finished' };
+  if (booking.hasStarted) return { canCancel: false, note: 'In progress, can no longer be cancelled' };
   return { canCancel: true, note: 'Active' };
+}
+
+// My bookings has two tabs. A booking moves to Previous once its session has ended; one in
+// progress stays under Upcoming, so it does not vanish while the student is in the lab.
+// The server lists by date, soonest first: Upcoming keeps that order, Previous shows the most
+// recent first.
+function splitBookings(bookings) {
+  return {
+    upcoming: bookings.filter((b) => !b.hasEnded),
+    previous: bookings.filter((b) => b.hasEnded).reverse(),
+  };
+}
+
+function emptyTabMessage(tab, totalBookings) {
+  if (totalBookings === 0) return 'You have no bookings yet.';
+  if (tab === 'upcoming') return 'You have no upcoming bookings.';
+  return 'No previous bookings yet. A booking moves here once its session has ended.';
 }
 
 // Under the suggestions: who produced them, so the student knows how much to trust them.
@@ -157,7 +175,7 @@ function showMessage(box, text, kind) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction,
+    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
     validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook, googleErrorMessage,
   };

@@ -83,7 +83,7 @@ Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code fr
 - Screens built:
      - Login (/login): email and password, or "Sign in with Google"; a failed Google sign-in comes back here with a sentence saying why.
      - Available laboratories (/labs): every session with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
-     - My bookings (/bookings): the student's bookings with status, and Cancel for active ones that have not started, after a confirmation. Admins are sent to /labs.
+     - My bookings (/bookings): two tabs, Upcoming (sessions not ended yet, soonest first, Cancel for active ones that have not started, after a confirmation) and Previous (sessions that have ended, most recent first, Finished or Cancelled); each tab shows its count, and #previous opens the second. Switching tabs needs no new request. Admins are sent to /labs.
      - Admin (/admin): a form that creates or edits a session, and the list of sessions with "Booked n of m", Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
      - The nav fits the role: students see My bookings, admins see Admin.
 - Screens planned (not built yet):
@@ -187,6 +187,9 @@ Where the code does not match this layering:
 - [AC-40] A callback the browser did not start (a state that does not match, or no attempt cookie), a sign-in cancelled at Google, a code Google refuses, an ID token for another client or past its expiry, or Google not answering, signs nobody in: the user is back on /login with a sentence saying why, and the code is never exchanged when the state is wrong.
 - [AC-41] Signing in with Google as someone who already has an account with the same email, verified by Google, links the two: still one account, with its role and password; next time it is recognised by the Google account even if the email changed. An email Google has not verified never links or creates an account, an account linked to one Google account is not taken over by another, and a Google-only account cannot sign in with a password.
 
+### Slice 6: previous bookings
+- [AC-42] My bookings has two tabs. Upcoming lists the bookings whose session has not ended yet, soonest first, including one in progress ("In progress, can no longer be cancelled"). Previous lists the bookings whose session has ended (its end time has passed in Sofia time), most recent first, each marked Finished or Cancelled and none with a Cancel button. Each tab shows its count, and an empty tab says why it is empty.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -232,6 +235,7 @@ Where the code does not match this layering:
 | AC-39 | test/googleAuth.test.js: the redirect to Google with state and PKCE; a new user signed in as a student |
 | AC-40 | test/googleAuth.test.js: wrong state, cancel, refused code, bad ID token, timeout and no configuration all sign nobody in |
 | AC-41 | test/googleAuth.test.js: linking by verified email only, one account, no takeover, no password for Google-only accounts |
+| AC-42 | test/bookingPages.test.js: ended bookings under Previous, in-progress under Upcoming, order, labels, tabs and empty messages |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -258,6 +262,10 @@ Slice 4 (administration) and CI
 Exercise 4: deployment and Google sign-in
 - Passed: the app runs on Render (https://webdev-121326030.onrender.com) with its data in Neon; AC-39 to AC-41 in tests, with the real Google client and only Google's token endpoint faked. Removing the state check fails AC-40; removing the verified-email rule fails AC-41.
 - Changed: Google sign-in was in the spec from the start but planned; it is built now, with the linking rule the spec already described. AC-39 to AC-41 were added for it.
+
+Slice 6 (previous bookings)
+- Passed: AC-42. A booking moves to Previous when its session's end time has passed, judged by the same Sofia clock as "started"; making "ended" use the start time instead fails two tests.
+- Changed: the idea was to hide bookings that are in progress; they stay under Upcoming, marked "In progress", because that needs less code than hiding them and a student in the lab can still see the booking. The AC-28 page test expected "Started, can no longer be cancelled" for a session that ended yesterday; such a booking is now "Finished" under Previous, so the test now checks a session that is really in progress.
 
 Not built yet (planned for later exercises)
 - Registration (AC-2), as described under Auth.
