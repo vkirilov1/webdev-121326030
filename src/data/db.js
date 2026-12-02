@@ -8,7 +8,6 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  options: '-c timezone=Europe/Sofia',
   // A database that does not answer fails a request after 5 s (and /health with 503)
   // instead of leaving it waiting forever.
   connectionTimeoutMillis: 5000,

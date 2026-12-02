@@ -124,3 +124,86 @@ test('the bare address redirects to the lab list, which sends a visitor on to /l
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/labs');
 });
+
+// ---- start-up: migrations and the optional seed --------------------------------------
+
+const migrate = require('../src/data/migrate');
+const { prepareDatabase } = require('../src/startup');
+
+function recorder() {
+  const lines = [];
+  return { lines, log: (m) => lines.push(`log ${m}`), error: (m) => lines.push(`error ${m}`) };
+}
+
+test('migrations at start-up retry until the database answers, logging one line per failure', async () => {
+  let calls = 0;
+  const log = recorder();
+  await migrate.migrateUntilDone({
+    run: async () => {
+      calls += 1;
+      if (calls < 3) throw Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    },
+    log,
+    delays: [1, 1],
+  });
+  assert.equal(calls, 3);
+  assert.deepEqual(log.lines, [
+    'error database: migrations failed (attempt 1: ETIMEDOUT: connect ETIMEDOUT), retrying in 0.001 s',
+    'error database: migrations failed (attempt 2: ETIMEDOUT: connect ETIMEDOUT), retrying in 0.001 s',
+    'log database: migrations up to date',
+  ]);
+  assert.equal(migrate.isReady(), true);
+
+  const timeout = recorder();
+  let first = true;
+  await migrate.migrateUntilDone({
+    run: async () => {
+      if (!first) return;
+      first = false;
+      throw Object.assign(new AggregateError([new Error('connect ETIMEDOUT 18.196.251.61:5432'), new Error('connect ENETUNREACH 2a05::1:5432')], ''), { code: 'ETIMEDOUT' });
+    },
+    log: timeout,
+    delays: [1],
+  });
+  assert.equal(timeout.lines[0], 'error database: migrations failed (attempt 1: ETIMEDOUT: connect ETIMEDOUT 18.196.251.61:5432; connect ENETUNREACH 2a05::1:5432), retrying in 0.001 s');
+});
+
+test('/health answers 503 "starting" while the database answers but the migrations have not finished', async () => {
+  const original = migrate.isReady;
+  migrate.isReady = () => false;
+  try {
+    const response = await t.request('GET', '/health');
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'starting', db: 'ok' });
+  } finally {
+    migrate.isReady = original;
+  }
+});
+
+test('SEED_ON_START seeds once the migrations are done, and only with both seed passwords set', async () => {
+  const run = async (env) => {
+    const log = recorder();
+    let seeded = 0;
+    await prepareDatabase({ env, log, migrateUntilDone: async () => {}, seed: async () => { seeded += 1; } });
+    return { seeded, lines: log.lines };
+  };
+  const passwords = { SEED_STUDENT_PASSWORD: 'a', SEED_ADMIN_PASSWORD: 'b' };
+
+  assert.equal((await run({ ...passwords })).seeded, 0, 'not asked: nothing seeded');
+  const done = await run({ SEED_ON_START: 'true', ...passwords });
+  assert.equal(done.seeded, 1);
+  assert.match(done.lines[0], /demo data seeded/);
+
+  const refused = await run({ SEED_ON_START: 'true', SEED_STUDENT_PASSWORD: 'a' });
+  assert.equal(refused.seeded, 0);
+  assert.equal(refused.lines[0], 'error SEED_ON_START is set but SEED_ADMIN_PASSWORD not: nothing seeded');
+
+  const log = recorder();
+  await prepareDatabase({
+    env: { SEED_ON_START: 'true', ...passwords },
+    log,
+    migrateUntilDone: async () => {},
+    seed: async () => { throw new Error('duplicate key'); },
+  });
+  assert.equal(log.lines[0], 'error database: seeding failed (duplicate key)');
+});

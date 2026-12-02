@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('./db');
+const { SOFIA_NOW } = require('./clock');
 
 // The functions that take a client run inside the service's transaction, so the locks
 // taken here hold until that transaction commits or rolls back.
@@ -12,10 +13,10 @@ async function lockStudent(client, userId) {
 }
 
 // Locks the lab session's row, so two bookings for the same session run one after the other.
-// "Started" uses the database clock, the same clock every other booking query uses.
+// "Started" uses the database clock in Sofia time (clock.js), like every other booking query.
 async function lockSession(client, labSessionId) {
   const result = await client.query(
-    `SELECT id, name, capacity, (session_date + start_time) <= LOCALTIMESTAMP AS has_started
+    `SELECT id, name, capacity, (session_date + start_time) <= ${SOFIA_NOW} AS has_started
        FROM lab_sessions
       WHERE id = $1
         FOR UPDATE`,
@@ -48,7 +49,7 @@ async function countUpcomingForStudent(client, userId) {
        JOIN lab_sessions s ON s.id = b.lab_session_id
       WHERE b.user_id = $1
         AND b.status = 'active'
-        AND (s.session_date + s.start_time) > LOCALTIMESTAMP`,
+        AND (s.session_date + s.start_time) > ${SOFIA_NOW}`,
     [userId]
   );
   return result.rows[0].n;
@@ -69,7 +70,7 @@ async function insert(client, userId, labSessionId) {
 async function lockBooking(client, bookingId) {
   const result = await client.query(
     `SELECT b.id, b.user_id, b.status, s.name,
-            (s.session_date + s.start_time) <= LOCALTIMESTAMP AS has_started
+            (s.session_date + s.start_time) <= ${SOFIA_NOW} AS has_started
        FROM bookings b
        JOIN lab_sessions s ON s.id = b.lab_session_id
       WHERE b.id = $1
@@ -98,7 +99,7 @@ async function listForStudent(userId) {
             to_char(s.session_date, 'YYYY-MM-DD') AS date,
             to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time,
-            (s.session_date + s.start_time) <= LOCALTIMESTAMP AS has_started,
+            (s.session_date + s.start_time) <= ${SOFIA_NOW} AS has_started,
             b.status,
             b.created_at,
             b.cancelled_at

@@ -17,6 +17,9 @@ const server = createApp().listen(port, () => {
   console.log(`Lab booking listening on http://localhost:${port}`);
 });
 
+// Listening first, so /health can say what is going on while the database is being prepared.
+require('./startup').prepareDatabase();
+
 // In a container this process is PID 1, which gets no default handling of SIGTERM: without
 // this, `docker stop` and every Render deploy would wait out their timeout and then kill the
 // app mid-request. Stop taking new requests, let the running ones finish, close the database

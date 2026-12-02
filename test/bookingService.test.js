@@ -8,6 +8,8 @@ const crypto = require('node:crypto');
 const pool = require('../src/data/db');
 const migrate = require('../src/data/migrate');
 const bookingService = require('../src/services/bookingService');
+const bookingData = require('../src/data/bookingData');
+const { SOFIA_NOW } = require('../src/data/clock');
 const {
   ValidationError,
   NotFoundError,
@@ -298,8 +300,8 @@ test('AC-9 a booking id that is not a positive whole number is refused with Vali
 async function startedBooking(userId, { daysFromToday = 0, startsAgo = '1 minute' } = {}) {
   const session = (await pool.query(
     `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
-     SELECT $1, (LOCALTIMESTAMP - $3::interval)::date + $2::int,
-            LEAST((LOCALTIMESTAMP - $3::interval)::time, '23:00'), '23:59:59', 5 -- end after start, even just past midnight
+     SELECT $1, (${SOFIA_NOW} - $3::interval)::date + $2::int,
+            LEAST((${SOFIA_NOW} - $3::interval)::time, '23:00'), '23:59:59', 5 -- end after start, even just past midnight
      RETURNING id, name`,
     [`Started lab ${RUN} ${sessionIds.length}`, daysFromToday, startsAgo]
   )).rows[0];
@@ -333,7 +335,7 @@ test('AC-28 a booking for a session that starts later today can still be cancell
   const student = await newStudent();
   const session = (await pool.query(
     `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
-     SELECT $1, (LOCALTIMESTAMP + interval '2 minutes')::date, (LOCALTIMESTAMP + interval '2 minutes')::time, '23:59:59.999999', 5
+     SELECT $1, (${SOFIA_NOW} + interval '2 minutes')::date, (${SOFIA_NOW} + interval '2 minutes')::time, '23:59:59.999999', 5
      RETURNING id`,
     [`Later today lab ${RUN}`]
   )).rows[0];
@@ -343,12 +345,43 @@ test('AC-28 a booking for a session that starts later today can still be cancell
   assert.equal((await bookingStatus(booking.id)).status, 'cancelled');
 });
 
-test('AC-20 "started" is judged in Sofia time: the database clock runs in Europe/Sofia, not UTC', async () => {
-  const result = await pool.query(
-    "SELECT current_setting('timezone') AS tz, LOCALTIMESTAMP = (now() AT TIME ZONE 'Europe/Sofia') AS sofia"
+// A Sofia wall-clock date and HH:MM for an instant, computed in JavaScript, independent of the database.
+function sofiaWallClock(instant) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(instant).map((p) => [p.type, p.value])
   );
-  assert.equal(result.rows[0].tz, 'Europe/Sofia');
-  assert.equal(result.rows[0].sofia, true);
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+test('AC-20 "started" is judged in Sofia time whatever time zone the database connection is set to', async () => {
+  const at = (minutes) => sofiaWallClock(new Date(Date.now() + minutes * 60000));
+  const ids = {};
+  for (const [label, when] of [['began 30 minutes ago', at(-30)], ['begins in 30 minutes', at(30)]]) {
+    const row = await pool.query(
+      `INSERT INTO lab_sessions (name, session_date, start_time, end_time, capacity)
+       VALUES ($1, $2, $3, '23:59:59.999', 5) RETURNING id`,
+      [`Clock test ${RUN} ${label}`, when.date, when.time]
+    );
+    sessionIds.push(row.rows[0].id);
+    ids[label] = row.rows[0].id;
+  }
+
+  // UTC is what Neon and CI default to; Los Angeles is ten hours from Sofia. Neither may matter.
+  for (const zone of ['UTC', 'America/Los_Angeles', 'Europe/Sofia']) {
+    const client = await pool.connect();
+    try {
+      await client.query(`SET TIME ZONE '${zone}'`);
+      await client.query('BEGIN');
+      assert.equal((await bookingData.lockSession(client, ids['began 30 minutes ago'])).has_started, true, zone);
+      assert.equal((await bookingData.lockSession(client, ids['begins in 30 minutes'])).has_started, false, zone);
+      await client.query('ROLLBACK');
+    } finally {
+      await client.query('RESET TIME ZONE');
+      client.release();
+    }
+  }
 });
 
 test('AC-38 an administrator cannot book a lab session: StudentsOnlyError, and nothing is saved', async () => {
