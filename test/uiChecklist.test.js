@@ -14,7 +14,13 @@ const css = fs.readFileSync(path.join(PUBLIC, 'css', 'styles.css'), 'utf8');
 const pages = ['login.html', 'labs.html', 'bookings.html', 'admin.html'];
 const html = Object.fromEntries(pages.map((p) => [p, fs.readFileSync(path.join(PUBLIC, p), 'utf8')]));
 
-const tokens = Object.fromEntries([...css.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+// The light tokens are the first :root block; the dark set overrides some of them inside
+// @media (prefers-color-scheme: dark). Read separately, so neither hides the other.
+const readTokens = (text) => Object.fromEntries([...text.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
+const tokens = readTokens(css.slice(0, darkStart));
+const darkTokens = { ...tokens, ...readTokens(css.slice(darkStart, css.indexOf('\n}\n', darkStart))) };
+const themes = { light: tokens, dark: darkTokens };
 
 // WCAG 2 contrast ratio of two #rrggbb colours.
 function contrast(a, b) {
@@ -42,8 +48,10 @@ test('the focused element is visible: a :focus-visible outline, and nothing swit
   // outline-offset puts the ring 2 px outside the element, on the card or page behind it: those
   // are the colours it must stand out against (3:1 for a focus indicator), not the button's own.
   assert.match(css, /outline-offset: 2px/);
-  assert.ok(contrast(tokens.focus, tokens.surface) >= 3, 'the ring against white cards');
-  assert.ok(contrast(tokens.focus, tokens.page) >= 3, 'the ring against the grey page');
+  for (const [theme, t] of Object.entries(themes)) {
+    assert.ok(contrast(t.focus, t.surface) >= 3, `${theme}: the ring against the cards`);
+    assert.ok(contrast(t.focus, t.page) >= 3, `${theme}: the ring against the page`);
+  }
 });
 
 test('touch targets are at least 44 px: buttons, button links, inputs and nav links', () => {
@@ -61,9 +69,16 @@ test('text contrast is at least 4.5:1 for every text and background pair the pag
     ['surface', 'accent'], ['accent', 'surface'], ['accent', 'accent-soft'], ['danger', 'surface'],
     ['disabled-ink', 'disabled'], ['success-ink', 'success-soft'], ['error-ink', 'danger-soft'],
   ];
-  for (const [text, background] of pairs) {
-    const ratio = contrast(tokens[text], tokens[background]);
-    assert.ok(ratio >= 4.5, `--${text} on --${background}: ${ratio.toFixed(2)}:1`);
+  for (const [theme, t] of Object.entries(themes)) {
+    for (const [text, background] of pairs) {
+      const ratio = contrast(t[text], t[background]);
+      assert.ok(ratio >= 4.5, `${theme}: --${text} on --${background}: ${ratio.toFixed(2)}:1`);
+    }
+    // A field's outline is how you find it: 3:1 against what it sits on (WCAG 1.4.11).
+    for (const background of ['surface', 'page']) {
+      const ratio = contrast(t.border, t[background]);
+      assert.ok(ratio >= 3, `${theme}: --border on --${background}: ${ratio.toFixed(2)}:1`);
+    }
   }
   assert.doesNotMatch(css, /opacity:\s*0?\.\d/, 'no text is faded with opacity');
 });
@@ -77,12 +92,21 @@ test('nothing jumps while a list loads: cards have one minimum height and the li
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.lab\.skeleton \{ animation: none; \}/);
 });
 
-test('every page has lang, a real title, a viewport and a fixed light colour scheme', () => {
+test('dark mode: the system setting switches every colour token, and the pages say they support both', () => {
+  assert.ok(darkStart > 0, 'a prefers-color-scheme: dark block exists');
+  for (const name of ['ink', 'ink-muted', 'surface', 'page', 'border', 'accent', 'focus', 'disabled', 'inactive']) {
+    assert.notEqual(darkTokens[name], tokens[name], `--${name} has a dark value`);
+  }
+  const rules = css.slice(css.indexOf('* { box-sizing'));
+  assert.doesNotMatch(rules, /#[0-9a-fA-F]{3,6}\b/, 'no colour is typed into a rule, so the dark set reaches everything');
+});
+
+test('every page has lang, a real title, a viewport and declares light and dark colour schemes', () => {
   for (const page of pages) {
     assert.match(html[page], /<html lang="en">/, page);
     assert.match(html[page], /<title>[^<]{6,} - Lab booking<\/title>/, page);
     assert.match(html[page], /<meta name="viewport" content="width=device-width, initial-scale=1">/, page);
-    assert.match(html[page], /<meta name="color-scheme" content="light">/, page);
+    assert.match(html[page], /<meta name="color-scheme" content="light dark">/, page);
     assert.doesNotMatch(html[page], /style="/, `${page} has no inline styles`);
   }
 });

@@ -22,7 +22,7 @@
   --ink-muted: #4f5560;   /* labels and hints, 7.4:1 on white */
   --surface: #ffffff;
   --page: #f4f5f7;
-  --border: #b5b9c0;
+  --border: #858b95;     /* field outlines, 3.4:1 on white (controls need 3:1) */
   --divider: #d0d4da;
   --accent: #1d4ed8;      /* links and primary buttons, 6.7:1 with white */
   --accent-dark: #1e40af;
@@ -45,6 +45,35 @@
   --tap: 2.75rem;         /* 44px: the smallest touch target */
   --card-min: 11.5rem;    /* a lab card's height, also reserved by the loading placeholders */
   --content: 48rem;
+}
+
+/* Dark mode, when the visitor's system asks for it. Only colours change: every rule below uses the
+   tokens, so this one block re-colours every page. Text pairs stay at 4.5:1 or more, field outlines
+   and the focus ring at 3:1 or more (test/uiChecklist.test.js measures both sets). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6e8eb;
+    --ink-muted: #a9b0bb;
+    --surface: #1c1f24;     /* cards, inputs */
+    --page: #121417;
+    --border: #737b88;
+    --divider: #3a404a;
+    --accent: #8fb0ff;      /* links; primary buttons are this colour with dark text */
+    --accent-dark: #b4caff;
+    --accent-soft: #23304d;
+    --danger: #ff8a8a;
+    --danger-soft: #3a1d1f;
+    --success-ink: #9be0b0;
+    --success-soft: #16301f;
+    --success-border: #2f6b43;
+    --error-ink: #ffb4b4;
+    --error-border: #7a3a3a;
+    --disabled-ink: #a9b0bb;
+    --disabled: #2c3138;
+    --inactive: #181b20;
+    --focus: #fbbf24;
+    --shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  }
 }
 
 * { box-sizing: border-box; }

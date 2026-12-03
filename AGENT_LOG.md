@@ -129,4 +129,13 @@ Plan
 - Decision (mine, on the agent's recommendation): no password registration. A student gets an account by signing in with Google, which already works (AC-39). Password registration without email verification would allow account pre-hijacking: someone registers another person's address with their own password, and the verified-email linking rule later attaches the real owner's Google sign-in to that account
 - What changed: AC-2's text in SPEC.md; Auth lists registration under "Not built, on purpose" with the reason; the Registration screen is gone from the planned screens; the AC-39 test that already proves it is now titled "AC-2 AC-39"; Spec vs result explains the change
 - Went wrong: the self-check had reported AC-2 as tested all along, because it looks for the text "AC-2" and every title from AC-20 to AC-29 contains it. No test was about registration until this change. Found while checking the traceability, not by the check
-- Changed by hand:
+- Changed by hand: nothing
+
+## 2026-12-03 · Dark mode, and a review of docs/UI.md
+- Goal: dark mode (the earlier decision was "no dark mode for now"); then a review of my ticked docs/UI.md
+- Delegated: the dark colour set, the tests for both themes, the docs/UI.md decision text, the review
+- Decisions: dark mode follows the system setting (`prefers-color-scheme`), no toggle and no script, so it cannot flash the wrong theme or get stuck; only the colour tokens get a second value; the pages declare `color-scheme: light dark`
+- Checkpoints: the test reads the light and the dark tokens separately and checks every text pair at 4.5:1 and field outlines and the focus ring at 3:1 in both (lowest text pair: light 5.8:1, dark 6.0:1); a bad grey in the dark set fails it ("dark: --ink-muted on --surface: 2.20:1"); a test fails if a colour is typed into a rule instead of a token
+- Went wrong: (1) the light theme's field borders measured 1.97:1, below the 3:1 a control's outline needs; the first contrast test only checked text, so it never saw it; darkened to 3.4:1. (2) The old test read all tokens in one pass, so the dark values would have overwritten the light ones and the light theme would no longer have been checked. (3) I ticked docs/UI.md with "✔": the self-check only counts [x], so it found no checklist at all; converted to [x]
+- Changed evidence: the page test now expects `color-scheme: light dark` instead of `light`, because the decision changed
+- Changed by hand: ticked all docs/UI.md items after checking them, with screenshots; deleted SEED_ON_START in Render
