@@ -35,7 +35,7 @@ function input(overrides = {}) {
 
 const NOW = new Date('2026-12-10T10:00:00Z');
 
-test.skip('AC-36 a session dated before today (in Sofia) is refused; today itself is allowed', async () => {
+test('AC-36 a session dated before today (in Sofia) is refused; today itself is allowed', async () => {
   await assert.rejects(labService.createLab(input({ date: '2026-12-09' }), { now: NOW }), /cannot be in the past/);
   const today = await labService.createLab(input({ date: '2026-12-10' }), { now: NOW });
   created.push(today.id);

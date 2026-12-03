@@ -79,17 +79,23 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 - [x] **Dark mode, or a written decision not to have one.**
   - what I decided and why: the app follows the system setting: with the operating system or browser set to dark, every page is dark; otherwise light. No toggle and no script: a `@media (prefers-color-scheme: dark)` block in public/css/styles.css gives the colour tokens a second set of values, and every rule uses the tokens, so nothing can be missed (a test fails if a colour is typed into a rule). The pages declare `color-scheme: light dark`, so form fields and scrollbars follow too. Every dark text pair is measured at 6.0:1 or more, field outlines at 3.9:1, the focus ring at 9.9:1, by the same test as the light theme.
-  - how I checked: TODO (me): set DevTools, Rendering, "Emulate CSS media feature prefers-color-scheme" to dark (or the OS to dark), open /login, /labs, /bookings and /admin, and add one screenshot.
+  Dark
+  ![alt text](image-21.png)
+  Light
+  ![alt text](image-22.png)
 
 ## Evidence
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature
      thinking and failing. A link to them is enough; they do not have to be in the repo. -->
 
-  - All evidence screenshots are attached to their corresponding entry in the checklist. Key screenshots:
-  ![alt text](image-1.png)
-  ![alt text](image-6.png)
-  ![alt text](image-7.png)
-  ![alt text](image-5.png)
-  ![alt text](image-16.png)
-  ![alt text](image-17.png)
+  - All evidence screenshots are attached to their corresponding entry in the checklist.
+  Four states of the "My bookings" screen:
+  loading
+  ![alt text](image-18.png)
+  content
+  ![alt text](image-19.png)
+  empty
+  ![alt text](image-3.png)
+  error
+  ![alt text](image-20.png)
