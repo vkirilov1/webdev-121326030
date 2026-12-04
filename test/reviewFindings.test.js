@@ -167,3 +167,29 @@ test('R5 pages and API answers carry security headers and do not name the framew
     assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, `${path}: no inline code allowed`);
   }
 });
+
+// ---- R17: an error on a page request is a page, not JSON ---------------------------------
+
+test('R17 when the database fails, a page request gets a readable HTML page and the API still gets JSON', async () => {
+  const authService = require('../src/services/authService');
+  const original = authService.authenticate;
+  authService.authenticate = async () => { throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }); };
+  const consoleError = console.error;
+  console.error = () => {}; // the handler logs the error; keep the test output clean
+  try {
+    const page = await rawGet('/labs', { Cookie: 'sid=whatever' });
+    assert.equal(page.status, 500);
+    assert.match(page.headers['content-type'], /text\/html/);
+    assert.match(page.body, /<title>[^<]+<\/title>/);
+    assert.match(page.body, /Something went wrong/);
+    assert.doesNotMatch(page.body, /^\s*\{/, 'not a JSON body');
+    assert.doesNotMatch(page.body, /ECONNREFUSED|\/app\/src|at .*\.js/, 'no error details');
+
+    const api = await rawGet('/api/labs', { Cookie: 'sid=whatever' });
+    assert.equal(api.status, 500);
+    assert.match(api.headers['content-type'], /application\/json/);
+  } finally {
+    authService.authenticate = original;
+    console.error = consoleError;
+  }
+});
