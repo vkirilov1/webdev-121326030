@@ -1,6 +1,6 @@
 'use strict';
 
-// Uses ui.js: callApi, showMessage, cancelAction, cancelledMessage, splitBookings, emptyTabMessage.
+// Uses ui.js: callApi, showMessage, cancelAction, cancelledMessage, splitBookings, emptyTabMessage, nextTab.
 
 const statusBox = document.getElementById('status');
 const notice = document.getElementById('notice');
@@ -82,6 +82,7 @@ function showTab(tab) {
   const groups = splitBookings(lastBookings);
   for (const [name, button] of Object.entries(tabs)) {
     button.setAttribute('aria-selected', String(name === tab));
+    button.tabIndex = name === tab ? 0 : -1; // only the selected tab is in the Tab order
     button.textContent = `${name === 'upcoming' ? 'Upcoming' : 'Previous'} (${groups[name].length})`;
   }
   const shown = groups[tab];
@@ -92,10 +93,21 @@ function showTab(tab) {
   emptyBox.hidden = shown.length > 0;
 }
 
+function selectTab(name) {
+  history.replaceState(null, '', name === 'previous' ? '#previous' : window.location.pathname);
+  showTab(name);
+}
+
 for (const [name, button] of Object.entries(tabs)) {
-  button.addEventListener('click', () => {
-    history.replaceState(null, '', name === 'previous' ? '#previous' : window.location.pathname);
-    showTab(name);
+  button.tabIndex = name === currentTab ? 0 : -1;
+  button.addEventListener('click', () => selectTab(name));
+  // Arrow keys, Home and End move between the tabs, as for any role="tab" (R19).
+  button.addEventListener('keydown', (event) => {
+    const target = nextTab(currentTab, event.key, Object.keys(tabs));
+    if (!target) return;
+    event.preventDefault();
+    selectTab(target);
+    tabs[target].focus();
   });
 }
 

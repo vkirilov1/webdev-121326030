@@ -75,6 +75,17 @@ function emptyTabMessage(tab, totalBookings) {
   return 'No previous bookings yet. A booking moves here once its session has ended.';
 }
 
+// The keyboard pattern for tabs (R19): Left and Right move to the neighbouring tab and wrap around,
+// Home and End jump to the first and the last. Any other key: null, the page handles it as usual.
+function nextTab(current, key, order) {
+  const i = order.indexOf(current);
+  if (key === 'ArrowRight') return order[(i + 1) % order.length];
+  if (key === 'ArrowLeft') return order[(i - 1 + order.length) % order.length];
+  if (key === 'Home') return order[0];
+  if (key === 'End') return order[order.length - 1];
+  return null;
+}
+
 // Under the suggestions: who produced them, so the student knows how much to trust them.
 function suggestionSource(result) {
   const parts = [];
@@ -190,7 +201,7 @@ function showMessage(box, text, kind) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage,
+    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage, nextTab,
     availableLabs, sessionPhase,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
     validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook, googleErrorMessage,
