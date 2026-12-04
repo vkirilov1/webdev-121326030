@@ -232,3 +232,24 @@ test('R18 the sign-in button is disabled and says "Signing in…" while the requ
   const afterFetch = script.slice(fetchAt);
   assert.match(afterFetch, /\.disabled = false/, 'the button is given back if signing in fails');
 });
+
+// ---- R19: the My bookings tabs follow the keyboard pattern for tabs ----------------------------
+
+test('R19 arrow keys, Home and End move between the My bookings tabs, wrapping around', () => {
+  const ui = require('../public/js/ui');
+  const tabs = ['upcoming', 'previous'];
+  assert.equal(ui.nextTab('upcoming', 'ArrowRight', tabs), 'previous');
+  assert.equal(ui.nextTab('previous', 'ArrowRight', tabs), 'upcoming', 'wraps at the end');
+  assert.equal(ui.nextTab('upcoming', 'ArrowLeft', tabs), 'previous', 'wraps at the start');
+  assert.equal(ui.nextTab('previous', 'Home', tabs), 'upcoming');
+  assert.equal(ui.nextTab('upcoming', 'End', tabs), 'previous');
+  assert.equal(ui.nextTab('upcoming', 'Enter', tabs), null, 'other keys are left alone');
+});
+
+test('R19 only the selected tab is in the Tab order, and the page listens for the keys', async () => {
+  const html = (await rawGet('/js/bookings.js')).body;
+  assert.match(html, /addEventListener\('keydown'/, 'a keydown handler on the tabs');
+  assert.match(html, /nextTab\(/, 'which uses nextTab');
+  assert.match(html, /tabIndex = name === tab \? 0 : -1/, 'roving tabindex');
+  assert.match(html, /\.focus\(\)/, 'the newly selected tab gets the focus');
+});
