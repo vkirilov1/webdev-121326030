@@ -270,6 +270,7 @@ test('AC-45 the sign-in page offers a new link after a 403 and tells the user wh
   const script = await (await t.request('GET', '/js/login.js')).text();
   assert.match(script, /EmailNotConfirmedError/);
   assert.match(script, /\/api\/auth\/resend-confirmation/);
+  assert.match(script, /Enter your email above, then ask for a new link\./, 'no request with an empty email field');
   const ui = require('../public/js/ui');
   assert.match(ui.loginNotice('confirmed'), /confirmed/);
   assert.match(ui.googleErrorMessage('confirm_invalid'), /expired|used/);

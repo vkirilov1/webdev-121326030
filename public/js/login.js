@@ -63,12 +63,20 @@ fetch('/api/auth/google/enabled')
 
 // A new confirmation link. The answer is the same whatever the email, so just show it.
 resendButton.addEventListener('click', async () => {
+  // Nothing to send without an address: say so instead of answering "a link is on its way".
+  const email = form.email.value.trim();
+  if (!email.includes('@')) {
+    noticeBox.hidden = true;
+    showError('Enter your email above, then ask for a new link.');
+    form.email.focus();
+    return;
+  }
   resendButton.disabled = true;
   try {
     const response = await fetch('/api/auth/resend-confirmation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: form.email.value.trim() }),
+      body: JSON.stringify({ email }),
     });
     const body = await response.json().catch(() => ({}));
     errorBox.hidden = true;
