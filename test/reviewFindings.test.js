@@ -106,3 +106,23 @@ test('R2 the limiter forgets failures once its window has passed', () => {
   limiter.clear('k');
   assert.equal(limiter.isBlocked('k'), false);
 });
+
+// ---- R4: suggestion rate limit -------------------------------------------------------------
+
+function suggest(student) {
+  return t.request('POST', '/api/recommendations', { cookie: student.cookie, body: { request: 'morning lab' } });
+}
+
+test('R4 one user gets at most 10 suggestions a minute; the 11th is refused with 429 and others are not affected', async () => {
+  const busy = await t.newSignedInStudent();
+  for (let i = 1; i <= 10; i += 1) {
+    assert.equal((await suggest(busy)).status, 200, `request ${i}`);
+  }
+  const refused = await suggest(busy);
+  assert.equal(refused.status, 429);
+  assert.ok(Number(refused.headers.get('retry-after')) > 0);
+  assert.match((await refused.json()).error, /Too many suggestions/);
+
+  const other = await t.newSignedInStudent();
+  assert.equal((await suggest(other)).status, 200, 'another user still gets suggestions');
+});
