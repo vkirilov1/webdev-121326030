@@ -5,7 +5,8 @@ const crypto = require('node:crypto');
 const userData = require('../data/userData');
 const sessionData = require('../data/sessionData');
 const { DuplicateRowError } = require('../data/errors');
-const { ValidationError, InvalidCredentialsError, GoogleSignInRefusedError } = require('./errors');
+const { createRateLimiter } = require('./rateLimiter');
+const { ValidationError, InvalidCredentialsError, GoogleSignInRefusedError, TooManyAttemptsError } = require('./errors');
 
 // A session stays alive while it is used: 7 days idle, and never more than 30 days in total.
 const IDLE_DAYS = 7;
@@ -43,15 +44,31 @@ async function startSession(user) {
   return { token, user: { id: user.id, email: user.email, role: user.role } };
 }
 
+// Password guessing (R2): after 10 failures for one email in 15 minutes, every attempt for that
+// email is refused until the window ends, the right password included. Checked before bcrypt, so a
+// locked account costs no hashing. Unknown emails are counted the same way, so the answer does not
+// reveal which accounts exist.
+const MAX_FAILED_LOGINS = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const failedLogins = createRateLimiter({ limit: MAX_FAILED_LOGINS, windowMs: LOGIN_WINDOW_MS });
+
 async function login(rawEmail, rawPassword) {
   const { email, password } = validateCredentials(rawEmail, rawPassword);
+  if (failedLogins.isBlocked(email)) {
+    throw new TooManyAttemptsError(
+      'Too many failed sign-ins for this email. Try again later.',
+      failedLogins.retryAfterSeconds(email)
+    );
+  }
   const user = await userData.findByEmail(email);
   // A user who only signs in with Google has no password: same answer, same bcrypt work.
   const hash = user && user.password_hash ? user.password_hash : DUMMY_HASH;
   const passwordMatches = await bcrypt.compare(password, hash);
   if (!user || !user.password_hash || !passwordMatches) {
+    failedLogins.record(email);
     throw new InvalidCredentialsError();
   }
+  failedLogins.clear(email);
   return startSession(user);
 }
 

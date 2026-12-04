@@ -27,6 +27,15 @@ class GoogleSignInRefusedError extends Error {
   }
 }
 
+// Too many attempts in a short time (R2, R4). retryAfter: seconds until the next attempt is allowed.
+class TooManyAttemptsError extends Error {
+  constructor(message, retryAfter) {
+    super(message);
+    this.name = 'TooManyAttemptsError';
+    this.retryAfter = retryAfter;
+  }
+}
+
 // The request is well formed but asks for something that is not there.
 class NotFoundError extends Error {
   constructor(message) {
@@ -128,6 +137,7 @@ module.exports = {
   ValidationError,
   InvalidCredentialsError,
   GoogleSignInRefusedError,
+  TooManyAttemptsError,
   NotFoundError,
   SessionStartedError,
   CancelAfterStartError,
