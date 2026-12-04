@@ -253,3 +253,23 @@ test('R19 only the selected tab is in the Tab order, and the page listens for th
   assert.match(html, /tabIndex = name === tab \? 0 : -1/, 'roving tabindex');
   assert.match(html, /\.focus\(\)/, 'the newly selected tab gets the focus');
 });
+
+// ---- R8: expired sessions are cleaned up -----------------------------------------------------
+
+test('R8 signing in removes sessions that have expired, and keeps the ones still valid', async () => {
+  const crypto = require('node:crypto');
+  const owner = await t.newStudent();
+  const insert = (expires, absolute) => t.pool.query(
+    `INSERT INTO sessions (id, user_id, expires_at, absolute_expires_at)
+     VALUES ($1, $2, now() + $3::interval, now() + $4::interval) RETURNING id`,
+    [crypto.randomBytes(32).toString('hex'), owner.id, expires, absolute]
+  ).then((r) => r.rows[0].id);
+  const idleExpired = await insert('-1 minute', '10 days');
+  const absoluteExpired = await insert('1 day', '-1 minute');
+  const valid = await insert('1 day', '10 days');
+
+  await t.signIn(await t.newStudent()); // anybody signing in
+
+  const left = await t.pool.query('SELECT id FROM sessions WHERE id = ANY($1)', [[idleExpired, absoluteExpired, valid]]);
+  assert.deepEqual(left.rows.map((r) => r.id), [valid]);
+});
