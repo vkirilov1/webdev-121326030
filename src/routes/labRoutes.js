@@ -6,10 +6,13 @@ const { requireAuth, requireAdmin } = require('../middleware/requireAuth');
 const { sendServiceError } = require('./httpErrors');
 const { idParam } = require('./params');
 
+const jsonBody = require('./jsonBody');
+
 const router = express.Router();
 
 // 401 before anything else, for every lab route.
 router.use(requireAuth);
+router.use(jsonBody); // only after the session check: 401 before the body is read
 
 // GET /api/labs -> 200: every signed-in user.
 router.get('/', async (req, res, next) => {

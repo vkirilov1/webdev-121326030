@@ -94,7 +94,7 @@ function createApp(options = {}) {
     res.status(healthy ? 200 : 503).set('Cache-Control', 'no-store').json(body);
   });
 
-  app.use(express.json({ limit: '10kb' }));
+  // No body parser here: each router parses JSON after its own session check (src/routes/jsonBody.js).
   app.use(cookieParser());
 
   app.use('/api/auth/google', googleAuthRoutes(googleClient));

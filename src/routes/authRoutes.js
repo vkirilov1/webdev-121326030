@@ -5,7 +5,10 @@ const authService = require('../services/authService');
 const { ValidationError, InvalidCredentialsError, TooManyAttemptsError } = require('../services/errors');
 const { requireAuth, setSessionCookie, clearSessionCookie, COOKIE_NAME } = require('../middleware/requireAuth');
 
+const jsonBody = require('./jsonBody');
+
 const router = express.Router();
+router.use(jsonBody); // signing in has no session to check first
 
 router.post('/login', async (req, res, next) => {
   try {

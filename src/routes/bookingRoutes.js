@@ -9,10 +9,13 @@ const { requireAuth } = require('../middleware/requireAuth');
 const { sendServiceError } = require('./httpErrors');
 const { idParam } = require('./params');
 
+const jsonBody = require('./jsonBody');
+
 const router = express.Router();
 
 // 401 for every booking route, cancelling included, before anything is read or checked (AC-27).
 router.use(requireAuth);
+router.use(jsonBody); // only after the session check: 401 before the body is read
 
 // POST /api/bookings { labSessionId } -> 201 | 400 | 401 | 404 | 409 | 503
 router.post('/', async (req, res, next) => {

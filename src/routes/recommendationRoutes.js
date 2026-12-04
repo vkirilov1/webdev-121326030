@@ -7,10 +7,12 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/requireAuth');
 const { sendServiceError } = require('./httpErrors');
+const jsonBody = require('./jsonBody');
 
 function recommendationRoutes(recommendService) {
   const router = express.Router();
   router.use(requireAuth);
+  router.use(jsonBody); // only after the session check: 401 before the body is read
 
   router.post('/', async (req, res, next) => {
     try {
