@@ -67,7 +67,12 @@ function createApp(options = {}) {
   app.use('/api/labs', labRoutes);
   app.use('/api/recommendations', recommendationRoutes(recommendService));
   app.use(pageRoutes);
-  app.use(express.static(path.join(__dirname, '..', 'public'), { index: false }));
+  // Only the stylesheet and the scripts are static. The HTML pages are served by pageRoutes alone,
+  // behind their guards: serving the whole public folder let //admin.html or /%61dmin.html reach
+  // a page around its guard (R12).
+  const publicDir = path.join(__dirname, '..', 'public');
+  app.use('/css', express.static(path.join(publicDir, 'css'), { index: false }));
+  app.use('/js', express.static(path.join(publicDir, 'js'), { index: false }));
 
   // Nothing above answered: one line, JSON for the API, a small page for a browser.
   app.use((req, res) => {
