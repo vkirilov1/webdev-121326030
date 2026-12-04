@@ -218,3 +218,17 @@ test('R23 .env.example does not set NODE_ENV, so `docker run --env-file` keeps t
   const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
   assert.match(dockerfile, /^ENV NODE_ENV=production$/m, 'the image itself runs in production');
 });
+
+// ---- R18: the sign-in screen shows that it is working ----------------------------------------
+
+test('R18 the sign-in button is disabled and says "Signing in…" while the request runs, and comes back after a failure', async () => {
+  const script = (await rawGet('/js/login.js')).body;
+  const submitAt = script.indexOf("addEventListener('submit'");
+  const fetchAt = script.indexOf("fetch('/api/auth/login'");
+  assert.ok(submitAt > 0 && fetchAt > submitAt, 'the sign-in request is sent from the submit handler');
+  const beforeFetch = script.slice(submitAt, fetchAt);
+  assert.match(beforeFetch, /\.disabled = true/, 'the button is disabled before the request');
+  assert.match(beforeFetch, /Signing in…/, 'and says what is happening');
+  const afterFetch = script.slice(fetchAt);
+  assert.match(afterFetch, /\.disabled = false/, 'the button is given back if signing in fails');
+});
