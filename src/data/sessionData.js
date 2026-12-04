@@ -34,8 +34,14 @@ async function extend(id, idleDays) {
   );
 }
 
+// Sessions past either deadline can never be used again (R8). Called on every sign-in, so the
+// table only ever holds sessions that can still be used, and stays small.
+async function removeExpired() {
+  await pool.query('DELETE FROM sessions WHERE expires_at <= now() OR absolute_expires_at <= now()');
+}
+
 async function remove(id) {
   await pool.query('DELETE FROM sessions WHERE id = $1', [id]);
 }
 
-module.exports = { create, findUserByValidSession, extend, remove };
+module.exports = { create, findUserByValidSession, extend, remove, removeExpired };

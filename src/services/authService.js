@@ -39,6 +39,7 @@ function validateCredentials(email, password) {
 
 // One session for a user who has proved who they are, by password or by Google.
 async function startSession(user) {
+  await sessionData.removeExpired(); // housekeeping on every sign-in (R8)
   const token = crypto.randomBytes(32).toString('base64url');
   await sessionData.create({ id: hashToken(token), userId: user.id, idleDays: IDLE_DAYS, maxDays: MAX_DAYS });
   return { token, user: { id: user.id, email: user.email, role: user.role } };
