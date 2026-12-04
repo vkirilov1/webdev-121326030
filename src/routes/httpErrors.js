@@ -1,6 +1,12 @@
 'use strict';
 
-const { ValidationError, NotFoundError, ForbiddenError, ConflictError } = require('../services/errors');
+const {
+  ValidationError,
+  NotFoundError,
+  ForbiddenError,
+  ConflictError,
+  TooManyAttemptsError,
+} = require('../services/errors');
 
 // The one place that turns a service error into an HTTP status. Services know nothing about HTTP.
 function statusFor(err) {
@@ -8,6 +14,7 @@ function statusFor(err) {
   if (err instanceof ForbiddenError) return 403;
   if (err instanceof NotFoundError) return 404;
   if (err instanceof ConflictError) return 409;
+  if (err instanceof TooManyAttemptsError) return 429;
   return null;
 }
 
@@ -16,6 +23,7 @@ function statusFor(err) {
 function sendServiceError(res, err, next) {
   const status = statusFor(err);
   if (status === null) return next(err);
+  if (status === 429) res.set('Retry-After', String(err.retryAfter));
   return res.status(status).json({ error: err.message, code: err.name });
 }
 

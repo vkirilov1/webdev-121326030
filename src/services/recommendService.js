@@ -12,7 +12,12 @@
 // nothing usable, a simple keyword matcher (below) answers instead. The student always gets
 // suggestions; the reply says which of the two produced them.
 
-const { ValidationError } = require('./errors');
+const { ValidationError, TooManyAttemptsError } = require('./errors');
+const { createRateLimiter } = require('./rateLimiter');
+
+// Each suggestion can be a call to the shared, metered model, so one user gets at most
+// 10 a minute (R4).
+const SUGGESTIONS_PER_MINUTE = 10;
 
 const MAX_REQUEST_LENGTH = 300;
 const MAX_SUGGESTIONS = 3;
@@ -111,9 +116,17 @@ function createRecommendService({
   listMyBookings = require('./bookingService').listMyBookings,
   now = () => new Date(),
   log = console,
+  limiter = createRateLimiter({ limit: SUGGESTIONS_PER_MINUTE, windowMs: 60 * 1000 }),
 }) {
   async function suggestLabs(userId, rawRequest) {
     const request = validateRequest(rawRequest);
+    if (limiter.isBlocked(userId)) {
+      throw new TooManyAttemptsError(
+        'Too many suggestions in a short time. Try again in a minute.',
+        limiter.retryAfterSeconds(userId)
+      );
+    }
+    limiter.record(userId);
 
     const mine = new Set(
       (await listMyBookings(userId)).filter((b) => b.status === 'active').map((b) => b.labSessionId)
