@@ -4,7 +4,7 @@
 https://webdev-121326030.onrender.com
 
 - `https://webdev-121326030.onrender.com/health` answers `{"status":"ok","db":"ok"}`: the app is up and Neon answers.
-- `/` redirects to `/labs`, which sends a visitor to `/login`. Sign in with Google, or as the demo student `student@example.com` (password on request; test data only), and book an upcoming session on `/labs`; it appears under My bookings, Upcoming.
+- `/` redirects to `/labs`, which sends a visitor to `/login`. Create an account at `/register` (a confirmation link arrives by email; open it, then sign in), sign in with Google, or sign in as the demo student `student@example.com` (password on request; test data only), and book an upcoming session on `/labs`; it appears under My bookings, Upcoming.
 - The admin `admin@example.com` manages sessions at `/admin` and cannot book.
 
 How I checked: Three requests to `/health` from the codespace: 200 each, in 0.08–0.09 s, the service awake. `/` gives 302 to `/labs`; `/login` gives 200 with the title "Sign in - Lab booking"; `node checks/ex4.mjs` passes every live check.
@@ -19,6 +19,8 @@ How I checked: Three requests to `/health` from the codespace: 200 each, in 0.08
 | `GOOGLE_CLIENT_SECRET` | proves to Google that the code exchange comes from this server | Google Cloud console, Credentials | yes |
 | `GEMINI_API_KEY` | the model feature; without it the keyword fallback answers | aistudio.google.com | yes |
 | `MODEL_NAME` | which Gemini model; default `gemini-3.5-flash-lite` | chosen by me | no |
+| `BREVO_API_KEY` | sends the confirmation email for registration (AC-45); without it registering answers 503 | Brevo, SMTP & API, API keys | yes |
+| `EMAIL_FROM` | the sender address of that email | a sender verified in Brevo | no |
 | `SEED_STUDENT_PASSWORD`, `SEED_ADMIN_PASSWORD` | passwords the seed gives the two demo accounts | chosen by me; typed into Render and .env | yes |
 | `SEED_ON_START` | `true` for one deploy: the app loads the demo data itself (Neon cannot be reached from the codespace) | set once in Render, then removed | no |
 | `PORT` | the port the app listens on | set by Render (10000), read by `src/server.js`; 3000 locally | no |
@@ -32,7 +34,7 @@ There is no `SESSION_SECRET`: sessions are random 32-byte tokens stored as SHA-2
 
 | What fails | What the user sees | What the app does |
 |---|---|---|
-| The database is down | `/login` still loads; signing in shows "Something went wrong." (HTTP 500, see gap 4) | `/health` answers 503 `{"status":"error","db":"down"}`; migrations retry after 1, 2, 5, 10, then every 30 s and log one line each; the app does not crash |
+| The database is down | `/login` still loads; signing in shows "Something went wrong." (HTTP 500, gap 4); a page such as /labs shows a one-sentence error page, not JSON (R17) | `/health` answers 503 `{"status":"error","db":"down"}`; migrations retry after 1, 2, 5, 10, then every 30 s and log one line each; the app does not crash |
 | A user sends broken JSON | a 400 and one sentence: `{"error":"Invalid request body."}` | the parser's SyntaxError goes to the log as one line; no stack trace in the response |
 | A user sends a valid body without signing in | 401 `{"error":"Please sign in."}` | nothing is read or saved |
 | A body over 10 KB | 413 `{"error":"The request body is too large."}` | |
@@ -67,16 +69,16 @@ What to look for, from the code: `labs.html`, then `styles.css`, `ui.js` and `la
 - A revoked MCP session token in Copilot's local checkpoint refs only (`refs/agents/…`), never on GitHub.
 - No Google client secret, Gemini key or Google API key anywhere.
 
-**HTTPS.** `http://webdev-121326030.onrender.com/login` answers 301 to the `https://` address; Render provides the certificate. There is no `Strict-Transport-Security` header (gap 6).
+**HTTPS.** `http://webdev-121326030.onrender.com/login` answers 301 to the `https://` address; Render provides the certificate. Since Exercise 5 (R5) every response also carries `Strict-Transport-Security`, a Content-Security-Policy (own origin only, no framing, no inline code), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy`, and no longer names the framework (`X-Powered-By` is gone): checked with `curl -I` on the live `/login`.
 
 **Every write endpoint, two separate checks.**
 
 | Endpoint | Refuses a caller who is not signed in | Refuses a signed-in caller who may not do it |
 |---|---|---|
-| `POST /api/bookings` | `router.use(requireAuth)`, src/routes/bookingRoutes.js:15 → 401 | `createBooking`, src/services/bookingService.js:31: only students book → 403 |
-| `DELETE /api/bookings/:id` | bookingRoutes.js:15 → 401 | `cancelBooking`, bookingService.js:68: only the booking's owner → 403 |
-| `POST /api/labs`, `PUT /api/labs/:id`, `DELETE /api/labs/:id` | `router.use(requireAuth)`, src/routes/labRoutes.js:12 → 401 | `requireAdmin`, src/middleware/requireAuth.js:57 → 403 |
-| `POST /api/recommendations` | src/routes/recommendationRoutes.js:13 → 401 | changes no data; any signed-in user |
+| `POST /api/bookings` | `router.use(requireAuth)`, src/routes/bookingRoutes.js:17 → 401, before the body is read (R24) | `createBooking`, src/services/bookingService.js:31: only students book → 403 |
+| `DELETE /api/bookings/:id` | bookingRoutes.js:17 → 401 | `cancelBooking`, bookingService.js:68: only the booking's owner → 403 |
+| `POST /api/labs`, `PUT /api/labs/:id`, `DELETE /api/labs/:id` | `router.use(requireAuth)`, src/routes/labRoutes.js:14 → 401 | `requireAdmin`, src/middleware/requireAuth.js:57 → 403, and since R20 the service itself: `requireAdminCaller`, src/services/labService.js:59 |
+| `POST /api/recommendations` | src/routes/recommendationRoutes.js:14 → 401 | changes no data; any signed-in user, at most 10 a minute (R4) |
 | `POST /api/auth/logout` | not needed: without a session it does nothing | ends only the caller's own session |
 
 How I checked: As the demo student: create, edit and delete a lab each gave 403 "Only administrators can manage lab sessions."; `/admin` gave 302 to `/labs`. As the admin: booking gave 403 "Only students can book lab sessions."; cancelling the student's active booking gave 403 "You can only cancel your own bookings." and the booking was still active afterwards. After signing out, the old cookie gave 401. Each of these is also an automated test (AC-26, AC-35, AC-38), and removing the owner check, the admin guard or the students-only rule fails them.
@@ -85,35 +87,47 @@ The second account here is the admin, a different user from the student who made
 **The session cookie** `sid`: `HttpOnly` (page scripts cannot read it, so an injected script cannot steal it), `Secure` (sent over HTTPS only), `SameSite=Lax` (not sent with forms or background requests from other sites, which stops cross-site request forgery), `Max-Age` 7 days, renewed on use, never past 30 days. The server stores only the token's SHA-256 hash. How I checked: The live sign-in's `Set-Cookie` lists Max-Age, Path, Expires, HttpOnly, Secure, SameSite; a wrong password got 401 and no cookie.
 
 ## 7. Known gaps, ranked by risk
-<!-- Ranked by: what would hurt most if a hundred students used the app tomorrow. -->
+<!-- Ranked by: what would hurt most if a hundred students used the app tomorrow. Updated after the Exercise 5 review: the gaps it fixed are listed at the end. -->
 
 1. **Only my own Google account can sign in with Google.** The OAuth client is in Testing mode, where Google lets only listed test users through; a hundred new students would see "Access blocked".
    Next step: publish the OAuth consent screen in the Google Cloud console, or add the students as test users.
    How I checked: Verified in Google Cloud
    ![alt text](image-2.png)
-2. **Sign-in has no rate limit.** `POST /api/auth/login` accepts wrong passwords as fast as they arrive, so a password can be guessed.
-   Next step: refuse an address and account for 15 minutes after 10 failures, with a test.
-   How I checked: 20 wrong passwords for the demo student in 8.0 s: all 401, none refused.
-3. **No secret scanning before a push.** A real database password reached a public commit and stayed there until a manual search found it.
+2. **No secret scanning before a push.** A real database password reached a public commit and stayed there until a manual search found it.
    Next step: a secret-scanning step (for example gitleaks) in CI, and `git diff --staged` read for values, not only file names, before every commit.
-   How I checked: The history search in section 6.
-4. **A database outage shows "Something went wrong." (500) instead of "try again in a moment" (503).** `/health` reports it correctly, but a refused connection is not translated into the app's busy error. The health log line also loses the reason (it prints an empty message for this kind of error).
+   How I checked: The history search in section 6; the review found it again (REVIEW.md, R1).
+3. **Anyone can lock a known account out for 15 minutes.** The sign-in lockout added in Exercise 5 counts failures per email, so ten wrong guesses for `admin@example.com` (named in this public repository) keep the real admin out until the window ends. The counts also live in the app's memory: a restart clears them, and two instances would not share them.
+   Next step: count failures per email and per address together, and lock only the address that guesses.
+   How I checked: the R2 test: after 10 failures the right password also gets 429 (`test/reviewFindings.test.js`).
+4. **A database outage still answers 500 instead of "try again in a moment" (503).** `/health` reports it correctly and a page now shows a readable error page (R17), but a refused connection is not translated into the app's busy error, so the API answers `{"error":"Something went wrong."}`, and the health log line loses the reason (an empty message for this kind of error).
    Next step: treat connection errors like timeouts (503 with Retry-After), and log the inner errors as the migration log already does.
    How I checked: Sign-in against a container with a wrong `DATABASE_URL`: 500 `{"error":"Something went wrong."}`; the log said `health: database did not answer ()`.
-5. **No limit on the model endpoint.** One signed-in user can call `/api/recommendations` in a loop and use up the free Gemini quota for everyone; the fallback keeps working, so it costs quality, not availability.
-   Next step: a per-user limit, for example 10 suggestions a minute.
-   How I checked: Rread `src/routes/recommendationRoutes.js`: no limit.
-6. **Missing security headers.** No `Strict-Transport-Security` and no `Content-Security-Policy`; `X-Powered-By: Express` names the framework.
-   Next step: `app.disable('x-powered-by')` and the two headers.
-   How I checked: `curl -I` on the live `/login`.
-7. **Cold starts.** Render's free service sleeps after about 15 minutes and Neon scales to zero, so the first visitor after a pause waits.
+5. **The CI token has default permissions and the actions are pinned by tag.** A compromised action or tag could act with more rights than the build needs (REVIEW.md, R10).
+   Next step: `permissions: contents: read` in ci.yml and actions pinned to commit SHAs.
+   How I checked: `grep -n permissions .github/workflows/ci.yml` prints nothing.
+6. **Cold starts.** Render's free service sleeps after about 15 minutes and Neon scales to zero, so the first visitor after a pause waits.
    Next step: accept it on the free plan, or pay for an always-on instance.
    How I checked: The first-request time after 15+ minutes idle:
    ![alt text](image-3.png)
-8. **Deleting a session is permanent.** An admin's delete removes the session and its students' bookings; the confirmation says how many, but nobody is told and there is no undo.
+7. **Deleting a session is permanent.** An admin's delete removes the session and its students' bookings; the confirmation says how many, but nobody is told and there is no undo.
    Next step: cancel instead of delete when a session has bookings.
    How I checked: The AC-13 test: the bookings are gone with the session.
-9. **No email-and-password registration.** Accounts come from Google sign-in (AC-2); building password registration needs email verification first, or it allows account pre-hijacking.
+8. **Registration has no limit, and email depends on one free service.** Every registered address is confirmed by an emailed link before it can sign in (AC-45), but anyone can register many addresses they own, and the confirmation email depends on Brevo's free plan, which caps how much can be sent a day (check the number on Brevo's pricing page). If Brevo is down or the cap is reached, the account is created and the student asks for a new link later.
+   Next step: limit registrations per network address per hour, and alert when sending fails.
+   How I checked: `test/register.test.js` (AC-2, AC-44, AC-45, with a fake mailer); `POST /api/auth/register` goes through no limiter; only resending a link is limited (3 an hour).
+
+**Fixed after the Exercise 5 review** (each with a failing test first; ids from REVIEW.md, tests in `test/reviewFindings.test.js`):
+- Sign-in rate limit (R2, 3152562): 10 failures for one email in 15 minutes, then 429 with Retry-After.
+- Limit on the model endpoint (R4, 1375ed8): 10 suggestions per user per minute, then 429.
+- Security headers (R5, ca11fe6): CSP, X-Frame-Options, nosniff, Referrer-Policy, HSTS; no X-Powered-By.
+- Guarded pages reachable through `//admin.html` or `/%61dmin.html` (R12, 1d1fe60): only /css and /js are static now.
+- A crafted `sid=j:{...}` cookie gave 500 (R13, e910488): now 401.
+- A failed page request answered raw JSON (R17, d2b809c): now an HTML page.
+- The admin rule lived only in the routes (R20, c5e91b9): labService checks the caller itself.
+- A broken body without a session got 400 instead of 401 (R24, cf7a502): bodies are parsed after the session check.
+- `.env.example` switched the image to development and the cookie lost Secure (R23, bc31c3e).
+- No loading state on sign-in (R18, 1a78623), no arrow keys on the My bookings tabs (R19, 600e5a3), expired sessions never deleted (R8, 0fe72f8).
+How I checked: CI red on each `test(Rn)` commit and green on each `fix(Rn)`; after the deploy, single live requests: the new headers present and X-Powered-By gone, `//admin.html`, `/%61dmin.html`, `/admin%2Ehtml` answer 404, `sid=j:{"a":1}` answers 401, a broken body without a session answers 401.
 
 ## 8. Model feature
 - **What leaves the app:** the sentence the student typed (3 to 300 characters) and the list of sessions they could book: id, name, date, weekday, time slot, free places. No name, email, user id or booking. The prompt marks the student's text as data, not instructions. Only the failure reason is logged, never the text.

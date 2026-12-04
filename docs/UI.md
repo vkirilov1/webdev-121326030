@@ -23,7 +23,7 @@ the text is readable, and nothing jumps around while it loads.
 A screen that only handles "it worked" is a screen that lies to the user on the day it matters.
 
 - [x] **Loading.** Something tells the user the app is working, within about 100 ms.
-  - how I checked: The placeholders and "Loading…" are in the page itself, so they show with the first paint, before any request; buttons say "Booking…", "Cancelling…", "Thinking…" while their request runs.
+  - how I checked: The placeholders and "Loading…" are in the page itself, so they show with the first paint, before any request; buttons say "Booking…", "Cancelling…", "Thinking…" while their request runs. The register page says "Creating your account…" the same way. Since the Exercise 5 review (R18) the sign-in screen does too: the button says "Signing in…" and is disabled while the request runs, so a slow first request after the server has slept shows progress and cannot be sent twice (test `R18` in test/reviewFindings.test.js).
   ![alt text](image.png)
   ![alt text](image-1.png)
   ![alt text](image-2.png)
@@ -31,7 +31,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
   - how I checked: /bookings: "You have no bookings yet." with a link to book; an empty Previous tab explains when bookings move there; /labs: "There are no upcoming laboratory sessions right now."; /admin: "There are no lab sessions yet. Create the first one above."
   ![alt text](image-3.png)
 - [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
-  - how I checked: Every request goes through `callApi` in public/js/ui.js, which turns any failure into one sentence (a 503 says the system is busy, any other 5xx "Something went wrong. Please try again.", offline "Could not reach the server…"); a failed list load says "Could not load … Reload the page to try again." and removes the placeholders. Tests run those functions on real API replies.
+  - how I checked: Every request goes through `callApi` in public/js/ui.js, which turns any failure into one sentence (a 503 says the system is busy, any other 5xx "Something went wrong. Please try again.", offline "Could not reach the server…"); a failed list load says "Could not load … Reload the page to try again." and removes the placeholders. Tests run those functions on real API replies. Since R17, a page that fails on the server (for example /labs while the database is down) shows a one-sentence HTML page with a link to the lab list instead of a JSON body (test `R17`).
   ![alt text](image-4.png)
   ![alt text](image-5.png)
 - [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
@@ -42,7 +42,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 ## Keyboard and accessibility
 
 - [x] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
-  - how I checked: With Tab, Shift+Tab, Enter and Space only: sign in, book a session, open My bookings, cancel (the confirm dialog takes Enter), sign out. All controls are real buttons, links and form fields, so they are reachable by default.
+  - how I checked: With Tab, Shift+Tab, Enter and Space only: sign in, book a session, open My bookings, cancel (the confirm dialog takes Enter), sign out. All controls are real buttons, links and form fields, so they are reachable by default. Since R19 the My bookings tabs also follow the keyboard pattern for tabs: Left, Right, Home and End move between them and only the selected tab is in the Tab order (test `R19`).
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: `:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }` in styles.css, and a test fails if any rule sets `outline: none`; the ring measures 5.0:1 on white and 4.6:1 on the page grey in the light theme, and 9.9:1 and 11.1:1 in the dark theme (where it is a lighter amber).
   ![alt text](image-8.png)
@@ -51,10 +51,10 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
   DevTools Accessability check:
   ![alt text](image-9.png)
 - [x] **Every input has a label** a screen reader reads, not just placeholder text.
-  - how I checked: Every input and textarea on the four pages has a `<label for>`; a test checks each id.
+  - how I checked: Every input and textarea on the five pages (sign in, register, labs, my bookings, admin) has a `<label for>`; a test checks each id.
   ![alt text](image-10.png)
 - [x] **The page has a correct `<title>` and `lang`.**
-  - how I checked: `<html lang="en">` and a title of the form "Sign in - Lab booking", "Available laboratories - Lab booking", "My bookings - Lab booking", "Manage lab sessions - Lab booking"; a test checks all four.
+  - how I checked: `<html lang="en">` and a title of the form "Sign in - Lab booking", "Available laboratories - Lab booking", "My bookings - Lab booking", "Manage lab sessions - Lab booking", "Create an account - Lab booking"; a test checks all five.
   ![alt text](image-14.png)
   ![alt text](image-11.png)
   ![alt text](image-12.png)

@@ -17,7 +17,7 @@ Lab booking
 
 ## Non-goals
 - No payments: every lab session is free.
-- No email or push notifications: students check the site.
+- No email or push notifications about bookings: students check the site. The only email the app sends is the one-time link that confirms a new account's address (AC-45).
 - No mobile app: one web UI that also works on a phone screen.
 - No academic management: grades, assignment and courses are not managed through the app.
 - No tracking: whether the student attended the lab session or used any equipment is not tracked.
@@ -39,21 +39,21 @@ Lab booking
 - Model: Google Gemini (`gemini-3.5-flash-lite` by default, free API key from aistudio.google.com; `MODEL_NAME` in `.env` can choose another Gemini model). Text in, JSON out. Called from the backend only, over Gemini's REST API with `fetch`, in `src/clients/geminiClient.js`, the one file that names the provider; the rules live in `src/services/recommendService.js`.
 - Input: on /labs, "Suggest a session for me": the student's own words (3 to 300 characters), for example "chemistry, Thursday morning", plus the public list of sessions they could book right now (not started, free places, not already booked by them): id, name, date, weekday, time slot, free places. The model never receives the student's name, email, id or bookings.
 - Output: up to three suggested sessions, each with a one-sentence reason, shown with a Book button and a line saying who made the suggestions. Every suggested id is checked against the real bookable sessions; invented, started, full or duplicate ids are dropped. The model never books: the student presses Book, and the normal booking rules apply.
-- When it fails: no API key, no answer within 10 seconds, a rate limit (429), any other error, or an answer that is not the agreed JSON all fall back to a simple keyword matcher (lab name words, weekday, date, morning/afternoon/evening), with a notice that says so. The student always gets an answer and can always book from the list by hand. Only the failure reason is logged, never the student's text.
+- When it fails: no API key, no answer within 10 seconds, a rate limit (429), any other error, or an answer that is not the agreed JSON all fall back to a simple keyword matcher (lab name words, weekday, date, morning/afternoon/evening), with a notice that says so. The student always gets an answer and can always book from the list by hand. Only the failure reason is logged, never the student's text. One student gets at most 10 suggestions a minute (then 429), so nobody can use up the shared model quota.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
 Built:
 - Local sign-in: email and password at /login. Passwords are bcrypt hashes (cost 10), never stored or logged as text. A wrong email and a wrong password get the same answer, and the same bcrypt work runs for an unknown email, so the reply does not reveal which accounts exist.
-- Sessions: sign-in creates a random 32-byte token sent in an HttpOnly, SameSite=Lax cookie `sid` (Secure in production). Only its SHA-256 hash is stored, in the `sessions` table, so a database leak gives no usable token. A session ends after 7 days without use (each request extends it) and after 30 days at most; signing out deletes it. The MCP server uses the same kind of token (`MCP_TOKEN`).
-- Roles: `student` or `admin` in the users table, read through the session on every request, never taken from the request. Students browse, book and cancel; admins create, edit and delete lab sessions and cannot book (AC-38). Guards: `requireAuth` (401) and `requireAdmin` (403) for the API, `requireAuthPage`, `requireAdminPage` and `requireStudentPage` (redirects) for pages, all in `src/middleware/requireAuth.js`.
+- Sessions: sign-in creates a random 32-byte token sent in an HttpOnly, SameSite=Lax cookie `sid` (Secure in production). Only its SHA-256 hash is stored, in the `sessions` table, so a database leak gives no usable token. A session ends after 7 days without use (each request extends it) and after 30 days at most; signing out deletes it, and every sign-in deletes the sessions that have expired. The MCP server uses the same kind of token (`MCP_TOKEN`).
+- Password guessing: after 10 failed sign-ins for one email within 15 minutes, every attempt for that email gets 429 with Retry-After until the window ends, the right password included (checked in `authService` before bcrypt; the counts live in memory).
+- Roles: `student` or `admin` in the users table, read through the session on every request, never taken from the request. Students browse, book and cancel; admins create, edit and delete lab sessions and cannot book (AC-38). Both rules live in the services: `bookingService` refuses non-students, and `labService` refuses to create, edit or delete for anyone but an admin passed in as `caller`. Guards in front of them: `requireAuth` (401) and `requireAdmin` (403) for the API, `requireAuthPage`, `requireAdminPage` and `requireStudentPage` (redirects) for pages, all in `src/middleware/requireAuth.js`.
 - Accounts: `npm run db:seed` creates `student@example.com` and `admin@example.com`.
 
 - Google: "Sign in with Google" on /login, the OAuth 2.0 authorization-code flow with state and PKCE (S256), written with fetch in `src/clients/googleOAuthClient.js` and `src/routes/googleAuthRoutes.js`. /start keeps a random state and the PKCE verifier in a ten-minute HttpOnly, SameSite=Lax cookie and sends the browser to Google; /callback refuses any state that does not match that cookie before it exchanges the code, sends the verifier and the client secret from the server, checks the ID token's issuer, audience and expiry, and starts a normal session. The redirect URI is `${PUBLIC_BASE_URL}/api/auth/google/callback`. Without GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL the button is replaced by a note.
 - Linking (one person, one account), in `authService.loginWithGoogle`: a Google account is recognised by Google's permanent account id (`sub`), not by its email. A Google account seen for the first time is linked to the existing account with the same email only when Google says the email is verified; otherwise, with a verified email, a new student account without a password is created. An unverified email never links or creates anything, and an account already linked to one Google account is never moved to another.
 
-Not built, on purpose:
-- Email-and-password registration. A student gets an account by signing in with Google (AC-2). The app sends no email, so it could not check that a registering person owns the address; anyone could register someone else's address with their own password, and the linking rule above would later attach that person's Google sign-in to an account whose password the impostor knows (account pre-hijacking). Building it needs email verification first.
+- Registration: at /register a visitor creates a student account with email and password (10 to 72 bytes, stored as a bcrypt hash); the role is never taken from the request (AC-2). The account cannot sign in until its address is confirmed: the app emails a one-time link through Brevo (`src/clients/brevoClient.js`), stored only as a SHA-256 hash and valid for 24 hours; signing in before that answers 403 with a button to send a new link, at most 3 an hour, with the same answer whatever the email (AC-45). Brevo receives only the address and the link. Without a mail service configured, registering is refused with 503. Signing in with Google proves an address too: if it is the address of an account whose owner never confirmed it, the account is linked and its password removed, so someone who registered another person's address first is locked out (account pre-hijacking, AC-44). Google stays optional: accounts confirmed by email keep their password when Google is linked.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -78,13 +78,14 @@ Setup: VS Code Copilot starts the server from `.vscode/mcp.json`, Claude Code fr
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
 - Stack: plain HTML, CSS and JavaScript in `public/`, no framework and no build step; Node.js with Express 5 serves the pages and a JSON API; PostgreSQL 16 stores the data. Pages talk to the API with `fetch` through one helper, `callApi` in `public/js/ui.js`, which sends a signed-out user to /login and turns every failure into one readable sentence.
 - Shared logic: what a screen shows (button labels, messages, the client-side checks) is in pure functions in `public/js/ui.js`, which the Node tests run on real API replies. The page scripts only build elements and wire buttons. Text from the server or the model is always inserted with `textContent`, never as HTML.
-- Every screen has four states: loading ("Loading…", buttons that say "Booking…", "Thinking…"), empty (what the list is for and what to do next), error (a sentence, never a raw body; a 503 says the system is busy) and success (a confirmation that names the session, and the list reloads).
+- Every screen has four states: loading ("Loading…" with placeholder cards, buttons that say "Signing in…", "Booking…", "Cancelling…", "Thinking…"), empty (what the list is for and what to do next), error (a sentence, never a raw body; a 503 says the system is busy; a page that fails on the server is a one-sentence HTML page) and success (a confirmation that names the session, and the list reloads).
 - Light and dark: the pages follow the system's colour setting (`prefers-color-scheme`); every colour is a token in public/css/styles.css with a light and a dark value, each text pair measured at 4.5:1 or more and field outlines at 3:1 or more, by test/uiChecklist.test.js.
 - Validation: the browser checks input first (the suggestion text, the admin form) so the user gets an answer at once; the server checks everything again, and its answer is the one that counts.
 - Screens built:
-     - Login (/login): email and password, or "Sign in with Google"; a failed Google sign-in comes back here with a sentence saying why.
+     - Login (/login): email and password, or "Sign in with Google"; a failed Google sign-in comes back here with a sentence saying why. Links to Register.
+     - Register (/register): email, password and the password again, checked in the browser first; "Creating your account…" while it runs, then a message saying where the confirmation link went. The sign-in page shows a green notice after the link has been opened, and a "Send the confirmation link again" button when an account is not confirmed yet.
      - Available laboratories (/labs): the sessions that have not ended, with date, time slot and free places. Students see a Book button (Book, Booked, Full or Started) and "Suggest a session for me", the model feature; admins see the list only.
-     - My bookings (/bookings): two tabs, Upcoming (sessions not ended yet, soonest first, Cancel for active ones that have not started, after a confirmation) and Previous (sessions that have ended, most recent first, Finished or Cancelled); each tab shows its count, and #previous opens the second. Switching tabs needs no new request. Admins are sent to /labs.
+     - My bookings (/bookings): two tabs, Upcoming (sessions not ended yet, soonest first, Cancel for active ones that have not started, after a confirmation) and Previous (sessions that have ended, most recent first, Finished or Cancelled); each tab shows its count, and #previous opens the second. Switching tabs needs no new request; Left, Right, Home and End move between the tabs, and only the selected tab is in the Tab order. Admins are sent to /labs.
      - Admin (/admin): a form that creates or edits a session, and the list of every session with "Booked n of m", its status (Upcoming, In progress, Ended), Edit and Delete (the confirmation says how many bookings go with it). Students are sent to /labs.
      - The nav fits the role: students see My bookings, admins see Admin.
 - Screens planned (not built yet):
@@ -106,25 +107,26 @@ One request traced: a student clicks Book on /labs (`POST /api/bookings {"labSes
 
 Layers (one folder each; a layer only calls the one below it):
 - Pages: `public/*.html` and `public/js/` (browser).
-- HTTP: `src/app.js` (body parsing, cookies, routers, last error handler), `src/middleware/requireAuth.js` (who is signed in, which role), `src/routes/*.js` (read the request, call one service function, map errors to status codes in `src/routes/httpErrors.js`). No rule lives here.
+- HTTP: `src/app.js` (security headers on every response, cookies, routers, static files from /css and /js only, the last error handler), `src/routes/jsonBody.js` (each router parses JSON only after its session check), `src/middleware/requireAuth.js` (who is signed in, which role), `src/routes/*.js` (read the request, call one service function, map errors to status codes in `src/routes/httpErrors.js`). No rule lives here.
 - Services: `src/services/*.js`, every business rule: `authService`, `bookingService`, `labService`, `recommendService`. They throw errors from `src/services/errors.js` that carry no HTTP status.
 - Data: `src/data/*.js`, all SQL; `transaction.js` runs a function in one transaction with lock and statement timeouts; `db.js` is the pool (time zone Europe/Sofia); migrations in `src/data/migrations/`.
 - Outside the app: `src/clients/geminiClient.js` is the only code that talks to the model provider.
 
-Data model (migrations 001 to 004):
+Data model (migrations 001 to 007):
 - `lab_sessions`: name, date, start and end time, capacity; unique per name, date and start time; end after start; capacity above 0.
-- `users`: email (unique, lowercase), bcrypt hash, role `student` or `admin`.
+- `users`: email (unique, lowercase), bcrypt hash (empty for an account that only signs in with Google), role `student` or `admin`, Google's account id `google_sub` (unique, 005), `email_verified` (false for a registered account until its link is opened, 006); every user has a password or a Google account.
 - `sessions`: SHA-256 of the sign-in token, user, idle and absolute expiry.
+- `email_confirmations`: SHA-256 of the token in a confirmation link, user, expiry 24 hours after it was sent (007).
 - `bookings`: user, lab session, status `active` or `cancelled`, created and cancelled time. A partial unique index allows one active booking per student and session. Deleting a user or a lab session deletes its bookings.
 
-Errors, one mapping for the whole API: ValidationError 400, ForbiddenError 403, NotFoundError 404, ConflictError 409, each with `{ error, code }`; malformed JSON 400; a lock or query timeout (DatabaseBusyError) 503 with Retry-After; anything else 500 with a general message, details only in the server log.
+Errors, one mapping for the whole API: ValidationError 400, ForbiddenError 403, NotFoundError 404, ConflictError 409, TooManyAttemptsError 429 with Retry-After, each with `{ error, code }`; malformed JSON 400 (after the session check, so 401 comes first); a lock or query timeout (DatabaseBusyError) 503 with Retry-After; anything else 500 with a general message, details only in the server log. Paths under /api/ answer JSON; a page request answers a one-sentence HTML page instead.
 
 Concurrency: a booking locks the student's row, then the session's row, always in that order, so two bookings cannot both take the last place (AC-24) and two transactions cannot wait for each other in a circle. Cancelling locks the booking row; an admin's capacity change locks the session row, the same row bookings lock.
 
 The other front doors use the same layers:
 - MCP: `mcp-server/server.js` → `mcp-server/tools.js` → `authService.authenticate(MCP_TOKEN)` → the same service function the route calls.
 - Suggestions: `POST /api/recommendations` → `src/routes/recommendationRoutes.js` → `recommendService` → `labService` and `bookingService` for the session list, and `geminiClient` for the ranking; the provider is chosen in `createApp`, so tests pass a fake.
-- Admin: `POST/PUT/DELETE /api/labs` → `requireAdmin` → `src/routes/labRoutes.js` → `labService` → `src/data/labData.js`.
+- Admin: `POST/PUT/DELETE /api/labs` → `requireAdmin` → `src/routes/labRoutes.js` → `labService` (checks again that the caller is an admin) → `src/data/labData.js`.
 
 Where the code does not match this layering:
 - Whether a session "has started" is a business rule, but it is computed in SQL in the data layer (`has_started` in `src/data/bookingData.js` and `src/data/labData.js`), and the service only reads the result. It lives there so the check uses the database clock inside the same locked transaction; the cost is that the rule is split across two layers.
@@ -136,7 +138,7 @@ Where the code does not match this layering:
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
 - [AC-1] A visitor who attempts to access the laboratory booking page without signing in is redirected to /login, and no booking information is displayed.
-- [AC-2] A visitor without an account who signs in with Google gets a new student account and lands on the lab list, and a new row in the users table holds their email, their Google account id and no password. (Rewritten in Exercise 4: there is no email-and-password registration; see Spec vs result.)
+- [AC-2] A visitor who registers with a valid email and a password of at least 10 characters gets 201 and a message that a confirmation link was sent to their address, and a new student row appears in the users table with the password stored only as a bcrypt hash; an email that already has an account is refused with 409, invalid details with 400, and the role cannot be chosen.
 - [AC-3] A student who signs in with valid credentials is redirected to the laboratory booking page and can access the available laboratory sessions.
 - [AC-4] A student who signs in with an incorrect password sees an error message, remains on the login page, and no authenticated session is created.
 - [AC-5] A student who views available laboratory sessions sees each session's laboratory name, date, time slot, and number of available places.
@@ -191,12 +193,16 @@ Where the code does not match this layering:
 - [AC-42] My bookings has two tabs. Upcoming lists the bookings whose session has not ended yet, soonest first, including one in progress ("In progress, can no longer be cancelled"). Previous lists the bookings whose session has ended (its end time has passed in Sofia time), most recent first, each marked Finished or Cancelled and none with a Cancel button. Each tab shows its count, and an empty tab says why it is empty.
 - [AC-43] Available laboratories (/labs) lists only sessions that have not ended. A session that has ended is gone from it for everyone, and each student who booked it finds it under their own Previous tab; nothing is moved, both pages compare the session's times with the clock when they load. A session in progress stays listed and can no longer be booked: its button says "Booked, in progress" to a student who holds a place and "Started" to anyone else. The admin page still lists every session, each marked Upcoming, In progress or Ended.
 
+### Slice 7: registration
+- [AC-44] An account created by registration counts as unconfirmed until its link is opened. When someone signs in with Google using an unconfirmed account's email, and Google has verified it, the account is linked and its password removed, so whoever registered the address first can no longer sign in with that password; an account confirmed by email, or made by the seed, keeps its password when Google is linked.
+- [AC-45] A registered account cannot sign in until its email is confirmed: signing in answers 403 with a way to ask for a new link. The link from the email confirms the address once and then sign-in works; an expired (over 24 hours), used or unknown link confirms nothing. Asking for a new link gives the same answer for every email and sends one only to an unconfirmed account, at most 3 an hour, and the new link replaces the old one. Without a mail service, registering is refused with 503 and creates nothing; if the email cannot be sent, the account exists and the answer says to ask for a new link.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
 | AC-1 | test/auth.test.js, test/bookingPages.test.js: refused or redirected to /login without a session |
-| AC-2 | test/googleAuth.test.js: a new Google user gets a student account with no password and lands on /labs |
+| AC-2 | test/register.test.js: registration answers 201 with a confirmation message, stores a bcrypt hash and a student role, refuses duplicates and bad details; the page and its checks |
 | AC-3 | test/auth.test.js: valid credentials sign in with an HttpOnly session cookie |
 | AC-4 | test/auth.test.js: a wrong password gets 401, no cookie, no session |
 | AC-5 | test/bookingRoutes.test.js: available places drop with each active booking |
@@ -238,6 +244,8 @@ Where the code does not match this layering:
 | AC-41 | test/googleAuth.test.js: linking by verified email only, one account, no takeover, no password for Google-only accounts |
 | AC-42 | test/bookingPages.test.js: ended bookings under Previous, in-progress under Upcoming, order, labels, tabs and empty messages |
 | AC-43 | test/bookingPages.test.js: ended sessions leave /labs and sit under each booker's Previous; in-progress label; admin status |
+| AC-44 | test/register.test.js: an unconfirmed registered account loses its password when Google proves the address; a confirmed or seeded one keeps it |
+| AC-45 | test/register.test.js: no sign-in before confirming, one-time and expiring links, resend without revealing accounts and limited, no mail service, a failed email; the Brevo client with a fake fetch |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -276,7 +284,13 @@ Slice 6, found on the live site
 AC-2, rewritten in Exercise 4
 - Changed: AC-2 described email-and-password registration with a success message. It now says a new student gets an account by signing in with Google, which AC-39's test already checks (now titled with AC-2 as well). Reason: without sending email the app cannot verify that a registering person owns the address, and with the Google linking rule that allows account pre-hijacking. Before this change the self-check counted AC-2 as tested only because "AC-2" is part of "AC-20" to "AC-29" in test titles; no test was about registration.
 
+Exercise 5: adversarial review (REVIEW.md)
+- Found: 26 findings in a self-review with two agent passes and a manual pass; 5 false positives, including every attempt to read or change another user's data over HTTP or MCP (R14, R15).
+- Changed: 12 findings fixed test-first, with tests named after them in `test/reviewFindings.test.js`: sign-in lockout (R2), a limit on suggestions (R4), security headers (R5), guarded pages no longer reachable through the static folder (R12), crafted cookies are "not signed in" (R13), HTML error pages (R17), the admin rule inside labService (R20), 401 before the body is read (R24), NODE_ENV out of .env.example (R23), the sign-in loading state (R18), keyboard tabs (R19), expired sessions removed (R8). The rest are answered in REVIEW.md, Replies. No acceptance criterion changed; every AC-n is still named by a test.
+
+Registration, after Exercise 5
+- Changed: AC-2 is registration again, as first specified, now built. Leaving it out had been about account pre-hijacking without email verification; now every registered address is confirmed by an email sent through Brevo before the account can sign in (AC-45), and an unconfirmed account loses its password if the real owner proves the address through Google (AC-44). Google sign-in stays optional. The earlier Google-only wording of AC-2 is replaced; the Google path is still AC-39.
+
 Not built yet (planned for later exercises)
-- Email-and-password registration, which needs email verification first (see Auth).
 - The Lab Details screen and admin booking management, as described under UI.
 - Modifying a booking (the Goals mention it): today a student cancels and books another session.

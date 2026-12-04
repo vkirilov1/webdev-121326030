@@ -11,6 +11,7 @@ const recommendationRoutes = require('./routes/recommendationRoutes');
 const { createRecommendService } = require('./services/recommendService');
 const { createGeminiClient } = require('./clients/geminiClient');
 const { createGoogleClient } = require('./clients/googleOAuthClient');
+const { createBrevoClient } = require('./clients/brevoClient');
 const googleAuthRoutes = require('./routes/googleAuthRoutes');
 const { DatabaseBusyError } = require('./data/errors');
 const healthService = require('./services/healthService');
@@ -82,6 +83,8 @@ function createApp(options = {}) {
   const recommendService = createRecommendService({ modelClient });
   // options.googleClient: tests pass one with a fake fetch, or null for "not configured".
   const googleClient = 'googleClient' in options ? options.googleClient : createGoogleClient();
+  // options.mailer: tests pass a fake that records each email; otherwise Brevo, or null without a key.
+  const mailer = 'mailer' in options ? options.mailer : createBrevoClient();
 
   const app = express();
   app.disable('x-powered-by');
@@ -98,7 +101,7 @@ function createApp(options = {}) {
   app.use(cookieParser());
 
   app.use('/api/auth/google', googleAuthRoutes(googleClient));
-  app.use('/api/auth', authRoutes);
+  app.use('/api/auth', authRoutes({ mailer }));
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/labs', labRoutes);
   app.use('/api/recommendations', recommendationRoutes(recommendService));

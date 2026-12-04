@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Create an account - Lab booking</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Lab booking</h1>
+    <h2>Create an account</h2>
+    <form id="register-form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required maxlength="254">
+
+      <label for="password">Password (at least 10 characters)</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="72">
+
+      <label for="confirm">Repeat the password</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="10" maxlength="72">
+
+      <p id="error" class="error" role="alert" hidden></p>
+      <p id="success" class="message success" role="status" hidden></p>
+      <button type="submit">Create account</button>
+    </form>
+    <p class="hint">Already have an account? <a href="/login">Sign in</a>.</p>
+  </main>
+  <script src="/js/ui.js"></script>
+  <script src="/js/register.js"></script>
+</body>
+</html>

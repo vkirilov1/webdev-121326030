@@ -4,9 +4,18 @@ const bcrypt = require('bcrypt');
 const crypto = require('node:crypto');
 const userData = require('../data/userData');
 const sessionData = require('../data/sessionData');
+const confirmationData = require('../data/confirmationData');
 const { DuplicateRowError } = require('../data/errors');
 const { createRateLimiter } = require('./rateLimiter');
-const { ValidationError, InvalidCredentialsError, GoogleSignInRefusedError, TooManyAttemptsError } = require('./errors');
+const {
+  ValidationError,
+  InvalidCredentialsError,
+  GoogleSignInRefusedError,
+  TooManyAttemptsError,
+  EmailTakenError,
+  EmailNotConfirmedError,
+  ServiceUnavailableError,
+} = require('./errors');
 
 // A session stays alive while it is used: 7 days idle, and never more than 30 days in total.
 const IDLE_DAYS = 7;
@@ -70,6 +79,8 @@ async function login(rawEmail, rawPassword) {
     throw new InvalidCredentialsError();
   }
   failedLogins.clear(email);
+  // Only after the right password, so this answer tells a guesser nothing (AC-45).
+  if (!user.email_verified) throw new EmailNotConfirmedError();
   return startSession(user);
 }
 
@@ -88,7 +99,9 @@ async function loginWithGoogle({ sub, email, emailVerified }) {
 
   const existing = await userData.findByEmail(normalizedEmail);
   if (existing) {
-    const user = await userData.linkGoogle(existing.id, sub);
+    // An account made by self-registration has an address nobody had proved: whoever registered
+    // it may not be its owner. Google has just proved the owner, so that password goes (AC-44).
+    const user = await userData.linkGoogle(existing.id, sub, { removePassword: !existing.email_verified });
     // The account is already linked to a different Google account: never replace that link.
     if (!user) throw new GoogleSignInRefusedError('google_conflict');
     return startSession(user);
@@ -124,4 +137,81 @@ async function logout(token) {
   await sessionData.remove(hashToken(token));
 }
 
-module.exports = { login, loginWithGoogle, authenticate, logout, SESSION_IDLE_MS };
+// ---- registration and the confirmation email (AC-2, AC-45) --------------------------------------
+
+// A new student registers with email and password and gets an email with a one-time link; until
+// the link is opened the account cannot sign in. The role is always student, never taken from the
+// request. mailer: { sendEmail({ to, subject, text }) } or null when email is not set up.
+// baseUrl: the address the link points to. Only the address and the link go to the mail service.
+const MIN_PASSWORD_LENGTH = 10;
+const CONFIRMATION_HOURS = 24;
+const resendRequests = createRateLimiter({ limit: 3, windowMs: 60 * 60 * 1000 });
+
+// Creates a fresh link for the user (older ones stop working) and emails it. Resolves to whether
+// the email went out; a failure is logged with its reason only, never the address or the link.
+async function sendConfirmation(user, { mailer, baseUrl }) {
+  await confirmationData.removeExpired(); // housekeeping, like expired sessions
+  const token = crypto.randomBytes(32).toString('base64url');
+  await confirmationData.replaceForUser(user.id, hashToken(token), CONFIRMATION_HOURS);
+  const link = `${baseUrl.replace(/\/+$/, '')}/api/auth/confirm?token=${token}`;
+  try {
+    await mailer.sendEmail({
+      to: user.email,
+      subject: 'Confirm your email for Lab booking',
+      text: `Open this link to confirm your email and finish creating your Lab booking account:\n\n${link}\n\n`
+        + `The link works once and expires in ${CONFIRMATION_HOURS} hours. If you did not register, ignore this email.`,
+    });
+    return true;
+  } catch (err) {
+    console.warn(`confirmation email not sent: ${err.message}`);
+    return false;
+  }
+}
+
+async function register(rawEmail, rawPassword, { mailer, baseUrl }) {
+  if (!mailer) throw new ServiceUnavailableError('Creating an account is not available right now: email is not set up.');
+  const { email, password } = validateCredentials(rawEmail, rawPassword);
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new ValidationError(`Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`);
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  let user;
+  try {
+    user = await userData.createPasswordUser(email, passwordHash);
+  } catch (err) {
+    if (err instanceof DuplicateRowError) throw new EmailTakenError();
+    throw err;
+  }
+  const emailSent = await sendConfirmation(user, { mailer, baseUrl });
+  return { user: { id: user.id, email: user.email, role: user.role }, emailSent };
+}
+
+// The link from the email. Resolves to the confirmed user, or null for an unknown, used or expired link.
+async function confirmEmail(token) {
+  if (typeof token !== 'string' || token === '') return null;
+  return confirmationData.consume(hashToken(token));
+}
+
+// "Send the link again". The caller learns nothing about which accounts exist: the route gives the
+// same answer whatever happens here. At most 3 requests per email an hour.
+async function resendConfirmation(rawEmail, { mailer, baseUrl }) {
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (!mailer || !email.includes('@') || email.length > MAX_EMAIL_LENGTH) return;
+  if (resendRequests.isBlocked(email)) return;
+  resendRequests.record(email);
+  const user = await userData.findByEmail(email);
+  if (!user || user.email_verified || !user.password_hash) return;
+  await sendConfirmation(user, { mailer, baseUrl });
+}
+
+module.exports = {
+  login,
+  register,
+  confirmEmail,
+  resendConfirmation,
+  loginWithGoogle,
+  authenticate,
+  logout,
+  SESSION_IDLE_MS,
+  MIN_PASSWORD_LENGTH,
+};

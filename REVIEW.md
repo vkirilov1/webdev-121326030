@@ -1,7 +1,7 @@
 # Review of github.com/vkirilov1/webdev-121326030
 Reviewed commit: 50c62ae
 Self-review with coding agents, agreed with the lecturer: no peer was assigned. Reviewer: Claude Opus 5.5 (claude-opus-5-5) in Claude Code,
-in a session with no prior context. Verdicts and severities are proposals until the student confirms them.
+in a session with no prior context. The student read every verdict and severity and confirmed them on 2026-12-04, before the fixes (see Replies).
 
 All requests below went to the local copy (`http://localhost:3000`, built from 50c62ae, database `review-db`) unless they say "live". `$S1`, `$S2` and `$AD` are the `sid` cookies of student@example.com, student2@example.com and admin@example.com on the copy, obtained with `POST /api/auth/login`. Scripts are in `/home/vscode/review/scripts/` (outside the repository).
 
@@ -60,5 +60,31 @@ Limitation: both passes used the same model, made independent only by fresh cont
 - **docs/UI.md.** Ticked items tested: contrast (`scripts/contrast.py` measured 15 pairs, light and dark: the lowest text pair is 5.77:1, the focus ring 4.60:1 on the page grey; `node --test test/uiChecklist.test.js` gives 8 pass), labels (every input and textarea on the four pages has a `<label for>`), title and lang (all four pages), 44 px targets (`min-height: var(--tap)` on buttons, button links, inputs and nav links; the inline "Book a laboratory session." link is under the WCAG inline exception), and no `innerHTML` anywhere in public/js. Found: Error state (R17), Loading state on sign-in (R18), and the tabs keyboard pattern (R19). The 380/768/1280 layout, the real focus ring and screen-reader output need a browser and were not checked.
 
 ## Replies to the review of my project
-Waiting for the fixes: each finding about this project will be listed here as fixed (with its commit hash)
-or disputed (with evidence).
+Each confirmed finding I fixed was fixed test-first: the `test(Rn)` commit adds a regression test (CI red), the `fix(Rn)` commit changes only application code (CI green). All tests are in `test/reviewFindings.test.js`, named after the finding.
+
+- R1, fixed outside the code: the Neon password was rotated on 2026-12-02, the same day it was found; Render and my local .env use the new one (live /health answered `{"status":"ok","db":"ok"}` afterwards), and the line in .env.example was replaced with the local placeholder in 1aa7250. The old password in the history no longer works.
+- R2, fixed in 3152562 (test 83cfc41): after 10 failed sign-ins for one email in 15 minutes, every attempt for it gets 429 with Retry-After, the right password included; the check is in authService before bcrypt, and a good sign-in resets the count.
+- R3, disputed: open sign-up is intended: a student creates an account by registering (AC-2, confirmed by an emailed link, AC-45) or with Google (AC-39). Each account is still held to three upcoming bookings by bookingService, and a registered address must be confirmed before it can sign in. Today the Google consent screen is also in Testing with one listed test user (READINESS.md, gap 1, with a screenshot).
+- R4, fixed in 1375ed8 (test 37c9cd3): at most 10 suggestions per user per minute, checked in recommendService before any model call; the 11th gets 429 with Retry-After.
+- R5, fixed in ca11fe6 (test 3696e49): every response now has a Content-Security-Policy (self only, no framing, no inline code), X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Strict-Transport-Security, and no X-Powered-By.
+- R6, agreed, false positive (SameSite=Lax); R5's `frame-ancestors 'none'` and `X-Frame-Options: DENY` now also forbid framing outright.
+- R7, disputed: the MCP server is meant to act as one signed-in user with exactly that user's rights (SPEC.md, MCP tools; AC-33), so its token is that user's session. It expires like any session (7 days unused, 30 at most), it lives only in my local .env, and signing out ends it. A narrower token would need a second permission system for a server only I run.
+- R8, fixed in 0fe72f8 (test 5fef152): every sign-in first deletes all sessions past their idle or absolute deadline. Cancelled bookings stay on purpose: they are the student's history under My bookings, Previous.
+- R9, disputed: AC-26 requires 403 for someone else's booking, and the reviewer confirms nothing leaks beyond "this id exists" (no owner, session or status). Booking ids are sequential, so their existence is not a secret.
+- R10, accepted, not changed in this round: changing CI is on my always-ask list. Adding `permissions: contents: read` and pinning the actions to commit SHAs is the next step.
+- R11, agreed, false positive (`npm audit`: 0 vulnerabilities).
+- R12, fixed in 1d1fe60 (test 2466a2d): only /css and /js are static now; the HTML pages are served only by the guarded page routes, so //admin.html, /%61dmin.html and the other tricks answer 302 or 404.
+- R13, fixed in e910488 (test 0883a39): authService.authenticate accepts only a non-empty string, so `sid=j:{...}` is "not signed in": 401 on the API, a redirect to /login on a page.
+- R14, agreed, false positive. Since R20 the admin rule is also enforced inside the lab service.
+- R15, agreed, false positive.
+- R16, agreed, false positive.
+- R17, fixed in d2b809c (test 30832a0): a page request that fails gets a one-sentence HTML page (status 500, or 503 when the database is busy); /api/ requests keep their JSON.
+- R18, fixed in 1a78623 (test 92e5840): the Sign in button is disabled and says "Signing in…" while the request runs, and comes back if signing in fails.
+- R19, fixed in 600e5a3 (test b2318e2): Left/Right/Home/End move between the My bookings tabs and move the focus, and only the selected tab is in the Tab order (`nextTab` in public/js/ui.js).
+- R20, fixed in c5e91b9 (test e18a788): labService.createLab, updateLab and deleteLab take the signed-in user as `caller` and refuse anyone who is not an admin; calling deleteLab with no caller now throws 403 and deletes nothing.
+- R21, disputed: a deliberate, documented exception (SPEC.md, Architecture, "Where the code does not match this layering"). A database timeout has no business meaning for the services to add, so the HTTP error handler and the MCP tools recognise the data layer's DatabaseBusyError directly to answer 503 / "busy".
+- R22, partly disputed: the limits in public/js/ui.js are a deliberate browser-side copy, so the user gets an answer before a request is sent; the server checks again and decides, and both sides are tested (AC-32, AC-36). The two identical `todayInSofia` helpers are a fair point, left as a small cleanup.
+- R23, fixed in bc31c3e (test 8830ca1): .env.example no longer sets NODE_ENV, so running the image with a copied .env keeps production and the Secure cookie.
+- R24, fixed in cf7a502 (test 65038f4): each protected router parses JSON only after its session check, so an anonymous request with a broken body gets 401, as AC-27 says; signed in, it is still 400.
+- R25, disputed: the old demo password was only ever the local demo account's; the Neon database was seeded with different passwords (READINESS.md, section 6).
+- R26, no change needed: the token exists only in local refs that were never pushed (the reviewer confirms: not on main or origin), and it was revoked on 2026-12-02: `authService.authenticate` with it returned no user.

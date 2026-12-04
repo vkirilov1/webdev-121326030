@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const css = fs.readFileSync(path.join(PUBLIC, 'css', 'styles.css'), 'utf8');
-const pages = ['login.html', 'labs.html', 'bookings.html', 'admin.html'];
+const pages = ['login.html', 'register.html', 'labs.html', 'bookings.html', 'admin.html'];
 const html = Object.fromEntries(pages.map((p) => [p, fs.readFileSync(path.join(PUBLIC, p), 'utf8')]));
 
 // The light tokens are the first :root block; the dark set overrides some of them inside

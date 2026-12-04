@@ -1,10 +1,12 @@
 'use strict';
 
-// Uses ui.js: googleErrorMessage.
+// Uses ui.js: googleErrorMessage, loginNotice.
 
 const form = document.getElementById('login-form');
 const errorBox = document.getElementById('error');
 const submitButton = form.querySelector('button[type="submit"]');
+const noticeBox = document.getElementById('notice');
+const resendButton = document.getElementById('resend');
 
 function showError(message) {
   errorBox.textContent = message;
@@ -36,6 +38,8 @@ form.addEventListener('submit', async (event) => {
     }
     const body = await response.json().catch(() => ({}));
     showError(body.error || 'Could not sign in. Try again.');
+    // The right password, but the email is not confirmed yet: offer a new link (AC-45).
+    resendButton.hidden = body.code !== 'EmailNotConfirmedError';
   } catch {
     showError('Could not reach the server. Try again.');
   }
@@ -56,3 +60,29 @@ fetch('/api/auth/google/enabled')
     document.getElementById('google-unavailable').hidden = enabled;
   })
   .catch(() => {});
+
+// A new confirmation link. The answer is the same whatever the email, so just show it.
+resendButton.addEventListener('click', async () => {
+  resendButton.disabled = true;
+  try {
+    const response = await fetch('/api/auth/resend-confirmation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: form.email.value.trim() }),
+    });
+    const body = await response.json().catch(() => ({}));
+    errorBox.hidden = true;
+    noticeBox.textContent = body.message || 'A new link is on its way.';
+    noticeBox.hidden = false;
+  } catch {
+    showError('Could not reach the server. Try again.');
+  }
+  resendButton.disabled = false;
+});
+
+// After the confirmation link: /login?confirmed=1.
+const notice = loginNotice(new URLSearchParams(window.location.search).get('confirmed') ? 'confirmed' : '');
+if (notice) {
+  noticeBox.textContent = notice;
+  noticeBox.hidden = false;
+}

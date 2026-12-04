@@ -96,7 +96,7 @@ test('AC-39 /start sends the browser to Google with state, a PKCE S256 challenge
   assert.notEqual(second.location.searchParams.get('state'), p.get('state'), 'a fresh state every time');
 });
 
-test('AC-2 AC-39 a new Google user is signed in as a student, and the code is exchanged with the PKCE verifier', async () => {
+test('AC-39 a new Google user is signed in as a student, and the code is exchanged with the PKCE verifier', async () => {
   const claims = claimsFor();
   const { response, location, sid } = await signInWithGoogle(claims);
 

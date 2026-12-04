@@ -91,11 +91,35 @@ class AdminOnlyError extends ForbiddenError {
   }
 }
 
+// The right password for an account whose email address has not been confirmed yet (AC-45).
+class EmailNotConfirmedError extends ForbiddenError {
+  constructor() {
+    super('Confirm your email address first: open the link we sent you, or ask for a new one.');
+    this.name = 'EmailNotConfirmedError';
+  }
+}
+
+// Something the app needs is not set up, such as the email service for registering (AC-45).
+class ServiceUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
 // The request clashes with the current state of the data.
 class ConflictError extends Error {
   constructor(message) {
     super(message);
     this.name = 'ConflictError';
+  }
+}
+
+// Registration with an email that already has an account (AC-2).
+class EmailTakenError extends ConflictError {
+  constructor() {
+    super('An account with this email already exists. Sign in instead.');
+    this.name = 'EmailTakenError';
   }
 }
 
@@ -146,6 +170,7 @@ module.exports = {
   InvalidCredentialsError,
   GoogleSignInRefusedError,
   TooManyAttemptsError,
+  EmailTakenError,
   NotFoundError,
   SessionStartedError,
   CancelAfterStartError,
@@ -153,6 +178,8 @@ module.exports = {
   NotYourBookingError,
   StudentsOnlyError,
   AdminOnlyError,
+  EmailNotConfirmedError,
+  ServiceUnavailableError,
   ConflictError,
   AlreadyBookedError,
   TooManyBookingsError,

@@ -18,13 +18,16 @@
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="72">
 
+      <p id="notice" class="message success" role="status" hidden></p>
       <p id="error" class="error" role="alert" hidden></p>
+      <button id="resend" type="button" class="secondary" hidden>Send the confirmation link again</button>
       <button type="submit">Sign in</button>
     </form>
 
     <p class="divider"><span>or</span></p>
     <a id="google-signin" class="button-link google" href="/api/auth/google/start">Sign in with Google</a>
     <p id="google-unavailable" class="hint" hidden>Signing in with Google is not set up on this server.</p>
+    <p class="hint">No account yet? <a href="/register">Create one</a>.</p>
   </main>
   <script src="/js/ui.js"></script>
   <script src="/js/login.js"></script>

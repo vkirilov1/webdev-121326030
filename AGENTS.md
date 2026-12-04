@@ -25,6 +25,7 @@ Lab Booking is a web application that allows students to browse available labora
 - Deploy: Render builds the Dockerfile from `main` (Frankfurt, free plan) and deploys only after CI passes; the database is Neon (Frankfurt). Real values live in Render's Environment, never in git: DATABASE_URL, PUBLIC_BASE_URL, GEMINI_API_KEY, MODEL_NAME, the seed passwords, and later the Google client id and secret. PORT is set by Render, NODE_ENV by the Dockerfile. On the first deploy, SEED_ON_START=true loads the demo data; remove it afterwards. Health check path: /health.
 - Docker: `docker build -t myapp .` then `docker run --rm -it -p 3000:3000 --env-file .env myapp`. The image has no .env inside; the platform (Render) supplies the variables. With a local database, `localhost` inside the container is the container itself: add `--network webdev-121326030_default -e DATABASE_URL=postgres://postgres:labbooking@labbooking-pg:5432/labbooking`. CI builds the image on every push.
 - Start-up: the app stops with `missing <NAME>: see .env.example` when a required variable is missing (only `DATABASE_URL` is required; the list is in src/config.js). `GET /health` answers 200 `{"status":"ok","db":"ok"}` or 503 when the database does not answer.
+- Registration: /register (public page) → `POST /api/auth/register` → `authService.register`: a student account that cannot sign in until the emailed link (`GET /api/auth/confirm?token=…`, one use, 24 hours) is opened; `POST /api/auth/resend-confirmation` sends a new one. Email goes through Brevo (`src/clients/brevoClient.js`, needs `BREVO_API_KEY` and `EMAIL_FROM`); without them registering answers 503. Tests pass a fake mailer (`createApp({ mailer })`) and never send real email. Migrations 006 and 007.
 - Google sign-in: /api/auth/google/start → Google → /api/auth/google/callback (state and PKCE). Needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL; the redirect URI is PUBLIC_BASE_URL + /api/auth/google/callback and must be listed in the Google OAuth client. Tests never call Google: they pass a client with a fake fetch.
 - Sessions: random token in an HttpOnly cookie (`sid`), stored hashed in the `sessions` table; 7 days idle, 30 days absolute.
 
@@ -34,6 +35,12 @@ Lab Booking is a web application that allows students to browse available labora
 - Frontend HTML, CSS, and JavaScript files live in public/.
 - Business rules go in src/services/. HTTP routes and MCP tools must use the same service functions.
 - SQL queries belong exclusively in src/data/.
+- Authorization rules live in the services, not only in the routes: `bookingService` refuses non-students, `labService` takes the signed-in user as `{ caller }` and refuses anyone but an admin. Route guards (`requireAuth`, `requireAdmin`) stay in front as an early 401/403.
+- Only `public/css` and `public/js` are served as static files. A new HTML page needs its own route in `src/routes/pageRoutes.js` behind the right guard; never serve the whole `public/` folder (REVIEW.md, R12).
+- JSON bodies are parsed per router, after the session check (`src/routes/jsonBody.js`), so a request without a session gets 401 before its body is read. A new protected router does `router.use(requireAuth)` first, then `router.use(jsonBody)`.
+- Limits use `src/services/rateLimiter.js` (in memory, per process): 10 failed sign-ins per email per 15 minutes, 10 suggestions per user per minute. A refusal is a `TooManyAttemptsError`, answered as 429 with Retry-After.
+- Every response carries the security headers set in `src/app.js` (CSP with no inline code, so pages load scripts and styles from files only). Paths under /api/ answer errors as JSON, pages as a one-sentence HTML page.
+- Regression tests for review findings are named after the finding (R2, R12, ...) in `test/reviewFindings.test.js`; a fix is committed as test(Rn) first, then fix(Rn).
 - Use environment variables for configuration and never commit secrets.
 - Use clear, descriptive names for files, functions, variables, and database tables.
 

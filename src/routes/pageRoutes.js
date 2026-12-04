@@ -16,6 +16,11 @@ router.get('/login', (req, res) => {
   res.sendFile(path.join(publicDir, 'login.html'));
 });
 
+// Public, like /login: creating an account needs no session (AC-2).
+router.get('/register', (req, res) => {
+  res.sendFile(path.join(publicDir, 'register.html'));
+});
+
 // Both spellings are guarded, so the static folder cannot serve the page around the guard.
 router.get(['/labs', '/labs.html'], requireAuthPage, (req, res) => {
   res.sendFile(path.join(publicDir, 'labs.html'));

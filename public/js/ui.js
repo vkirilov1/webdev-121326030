@@ -102,6 +102,22 @@ function validateSuggestRequest(text) {
   return '';
 }
 
+// ---- registration --------------------------------------------------------------------------
+
+// A green notice on the sign-in page after a redirect, such as /login?confirmed=1 (AC-45).
+function loginNotice(key) {
+  return key === 'confirmed' ? 'Your email address is confirmed. You can sign in now.' : '';
+}
+
+// The server's rules for a new account (AC-2), checked in the browser first; the server decides.
+function validateRegistration({ email, password, confirm }) {
+  if (!email || !email.trim().includes('@')) return 'Enter a valid email address.';
+  if (!password || password.length < 10) return 'Use at least 10 characters for the password.';
+  if (new TextEncoder().encode(password).length > 72) return 'Keep the password to at most 72 bytes.';
+  if (password !== confirm) return 'The two passwords do not match.';
+  return '';
+}
+
 // ---- sign-in with Google --------------------------------------------------------
 
 // The callback sends the browser to /login?error=<reason> when Google sign-in did not work.
@@ -112,6 +128,7 @@ const GOOGLE_ERRORS = {
   google_failed: 'Google sign-in did not work. Try again in a moment.',
   google_unverified: 'Google has not verified that email address, so it cannot be used to sign in here.',
   google_conflict: 'That email address already belongs to an account linked to a different Google account.',
+  confirm_invalid: 'That confirmation link has expired or was already used. Sign in to ask for a new one.',
 };
 
 function googleErrorMessage(reason) {
@@ -201,7 +218,7 @@ function showMessage(box, text, kind) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage, nextTab,
+    describeFailure, bookedMessage, cancelledMessage, bookAction, cancelAction, splitBookings, emptyTabMessage, nextTab, validateRegistration, loginNotice,
     availableLabs, sessionPhase,
     suggestionSource, validateSuggestRequest, BUSY_MESSAGE,
     validateSessionForm, sessionSavedMessage, deleteQuestion, deletedMessage, canBook, googleErrorMessage,
