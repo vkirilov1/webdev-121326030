@@ -43,6 +43,24 @@ function errorHandler(err, req, res, next) {
 
 // options.modelClient: tests pass a fake (or null for "no model"); otherwise the real client
 // is used, which is null when GEMINI_API_KEY is not set.
+// Sent with every answer (R5). The pages load their one stylesheet and their scripts from this site
+// and have no inline code, so the policy can forbid everything else: other origins, inline scripts,
+// plugins, being framed by another site (clickjacking) and forms posting elsewhere. HSTS tells
+// browsers to use HTTPS only; they ignore it on plain http, so it does no harm locally.
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Strict-Transport-Security': 'max-age=15552000',
+};
+
+function securityHeaders(req, res, next) {
+  res.set(SECURITY_HEADERS);
+  next();
+}
+
 function createApp(options = {}) {
   const modelClient = 'modelClient' in options ? options.modelClient : createGeminiClient();
   const recommendService = createRecommendService({ modelClient });
@@ -50,6 +68,8 @@ function createApp(options = {}) {
   const googleClient = 'googleClient' in options ? options.googleClient : createGoogleClient();
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
 
   // Before everything else, so it answers without a session: 200 when the app and the
   // database work, 503 when the database does not.
