@@ -207,3 +207,14 @@ test('R24 a malformed body without a session gets 401 on every protected route, 
   const res = await t.request('POST', '/api/bookings', { cookie: student.cookie, raw: '{not json' });
   assert.equal(res.status, 400);
 });
+
+// ---- R23: the example environment must not switch production off -------------------------
+
+test('R23 .env.example does not set NODE_ENV, so `docker run --env-file` keeps the image in production (Secure cookie)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const example = fs.readFileSync(path.join(__dirname, '..', '.env.example'), 'utf8');
+  assert.doesNotMatch(example, /^\s*NODE_ENV\s*=/m, 'an active NODE_ENV line would override the Dockerfile');
+  const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
+  assert.match(dockerfile, /^ENV NODE_ENV=production$/m, 'the image itself runs in production');
+});
