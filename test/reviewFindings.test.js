@@ -51,3 +51,13 @@ test('R12 the stylesheet and the scripts are still served', async () => {
     assert.equal((await rawGet(path)).status, 200, path);
   }
 });
+
+test('R13 a session cookie that is not a string (sid=j:{...}) is treated as no session: 401, never 500', async () => {
+  for (const cookie of ['sid=j:{"a":1}', 'sid=j:[1,2]', 'sid=j:42']) {
+    const api = await rawGet('/api/auth/me', { Cookie: cookie });
+    assert.equal(api.status, 401, `${cookie} on the API`);
+    const page = await rawGet('/labs', { Cookie: cookie });
+    assert.equal(page.status, 302, `${cookie} on a page`);
+    assert.equal(page.headers.location, '/login');
+  }
+});
