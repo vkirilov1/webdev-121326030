@@ -20,6 +20,18 @@ const healthService = require('./services/healthService');
 // other request the body parser refuses; a database timeout is temporary (503); anything else
 // is ours (500). Details are logged, never sent: the user gets one sentence.
 // eslint-disable-next-line no-unused-vars
+// A one-sentence HTML page, for a browser that asked for a page (404s and errors alike).
+function htmlPage(title, sentence) {
+  return `<!doctype html><html lang="en"><title>${title} - Lab booking</title>`
+    + `<p>${sentence} <a href="/labs">Go to the lab list</a>.</p></html>`;
+}
+
+// API paths answer JSON; anything else was asked for by a browser opening a page (R17). A request
+// object without a path (as in a unit test) counts as an API call.
+function wantsPage(req) {
+  return typeof req.path === 'string' && !req.path.startsWith('/api/');
+}
+
 function errorHandler(err, req, res, next) {
   // A request the client got wrong: one line in the log (the user's body is not logged).
   if (err.status >= 400 && err.status < 500) {
@@ -35,10 +47,14 @@ function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ error: 'That request is not valid.' });
   }
   if (err instanceof DatabaseBusyError) {
-    return res.status(503).set('Retry-After', '2').json({ error: err.message, code: err.name });
+    res.status(503).set('Retry-After', '2');
+    if (wantsPage(req)) return res.type('html').send(htmlPage('Busy', err.message));
+    return res.json({ error: err.message, code: err.name });
   }
   console.error(err);
-  return res.status(500).json({ error: 'Something went wrong.' });
+  res.status(500);
+  if (wantsPage(req)) return res.type('html').send(htmlPage('Error', 'Something went wrong. Please try again in a moment.'));
+  return res.json({ error: 'Something went wrong.' });
 }
 
 // options.modelClient: tests pass a fake (or null for "no model"); otherwise the real client
@@ -97,11 +113,7 @@ function createApp(options = {}) {
   // Nothing above answered: one line, JSON for the API, a small page for a browser.
   app.use((req, res) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found.' });
-    return res
-      .status(404)
-      .type('html')
-      .send('<!doctype html><html lang="en"><title>Not found - Lab booking</title>'
-        + '<p>This page does not exist. <a href="/labs">Go to the lab list</a>.</p></html>');
+    return res.status(404).type('html').send(htmlPage('Not found', 'This page does not exist.'));
   });
 
   app.use(errorHandler);
