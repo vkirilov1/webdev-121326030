@@ -91,7 +91,9 @@ async function loginWithGoogle({ sub, email, emailVerified }) {
 
 // Returns the signed-in user for a cookie token, or null. A valid use extends the session.
 async function authenticate(token) {
-  if (!token) return null;
+  // Only a non-empty string can be a token. cookie-parser turns a cookie like sid=j:{...} into an
+  // object, which must count as no session rather than crash the hashing (R13).
+  if (typeof token !== 'string' || token === '') return null;
   const id = hashToken(token);
   const user = await sessionData.findUserByValidSession(id);
   if (!user) return null;
