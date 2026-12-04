@@ -193,3 +193,17 @@ test('R17 when the database fails, a page request gets a readable HTML page and 
     console.error = consoleError;
   }
 });
+
+// ---- R24: 401 comes before reading the body ------------------------------------------------
+
+test('R24 a malformed body without a session gets 401 on every protected route, before the body is read', async () => {
+  const routes = [['POST', '/api/bookings'], ['POST', '/api/labs'], ['PUT', '/api/labs/1'], ['POST', '/api/recommendations']];
+  for (const [method, path] of routes) {
+    const res = await t.request(method, path, { raw: '{not json' });
+    assert.equal(res.status, 401, `${method} ${path}`);
+  }
+  // Signed in, the same body is still refused as unreadable.
+  const student = await t.newSignedInStudent();
+  const res = await t.request('POST', '/api/bookings', { cookie: student.cookie, raw: '{not json' });
+  assert.equal(res.status, 400);
+});
