@@ -61,3 +61,48 @@ test('R13 a session cookie that is not a string (sid=j:{...}) is treated as no s
     assert.equal(page.headers.location, '/login');
   }
 });
+
+// ---- R2: sign-in rate limit ------------------------------------------------------------
+
+function login(email, password) {
+  return t.request('POST', '/api/auth/login', { body: { email, password } });
+}
+
+test('R2 after 10 wrong passwords for one email, the next sign-in is refused with 429, even with the right password', async () => {
+  const victim = await t.newStudent();
+  for (let i = 1; i <= 10; i += 1) {
+    assert.equal((await login(victim.email, `wrong-${i}`)).status, 401, `attempt ${i}`);
+  }
+  const blocked = await login(victim.email, 'correct horse battery');
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0, 'Retry-After says when to try again');
+  assert.match((await blocked.json()).error, /Too many/);
+  assert.equal(blocked.headers.getSetCookie().length, 0, 'no session is created');
+
+  const other = await t.newStudent();
+  assert.equal((await login(other.email, 'correct horse battery')).status, 200, 'another account is not affected');
+});
+
+test('R2 a successful sign-in clears the count of failures', async () => {
+  const student = await t.newStudent();
+  for (let i = 0; i < 9; i += 1) await login(student.email, 'wrong');
+  assert.equal((await login(student.email, 'correct horse battery')).status, 200);
+  for (let i = 0; i < 9; i += 1) assert.equal((await login(student.email, 'wrong')).status, 401);
+});
+
+test('R2 the limiter forgets failures once its window has passed', () => {
+  const { createRateLimiter } = require('../src/services/rateLimiter');
+  let clock = 0;
+  const limiter = createRateLimiter({ limit: 2, windowMs: 1000, now: () => clock });
+  assert.equal(limiter.isBlocked('k'), false);
+  limiter.record('k');
+  limiter.record('k');
+  assert.equal(limiter.isBlocked('k'), true);
+  assert.equal(limiter.retryAfterSeconds('k'), 1);
+  clock = 1001;
+  assert.equal(limiter.isBlocked('k'), false, 'the window has passed');
+  assert.equal(limiter.retryAfterSeconds('k'), 0);
+  limiter.record('k');
+  limiter.clear('k');
+  assert.equal(limiter.isBlocked('k'), false);
+});
