@@ -4,6 +4,7 @@
 
 const form = document.getElementById('login-form');
 const errorBox = document.getElementById('error');
+const submitButton = form.querySelector('button[type="submit"]');
 
 function showError(message) {
   errorBox.textContent = message;
@@ -20,6 +21,9 @@ form.addEventListener('submit', async (event) => {
   if (!email.includes('@')) return showError('Enter a valid email address.');
   if (password === '') return showError('Enter your password.');
 
+  // A sign-in can take a while (the free server may be waking up): say so, and no second request.
+  submitButton.disabled = true;
+  submitButton.textContent = 'Signing in…';
   try {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
@@ -35,6 +39,9 @@ form.addEventListener('submit', async (event) => {
   } catch {
     showError('Could not reach the server. Try again.');
   }
+  // Still here: signing in did not work, so the button is usable again.
+  submitButton.disabled = false;
+  submitButton.textContent = 'Sign in';
 });
 
 // Google sign-in: a reason in the address (from the callback) becomes a sentence, and the button
