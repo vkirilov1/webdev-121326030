@@ -148,3 +148,22 @@ test('R20 the lab service itself refuses to create, edit or delete a session for
   const made = await t.pool.query('SELECT 1 FROM lab_sessions WHERE name = $1', [input.name]);
   assert.equal(made.rowCount, 0, 'nothing was created');
 });
+
+// ---- R5: security headers -----------------------------------------------------------------
+
+test('R5 pages and API answers carry security headers and do not name the framework', async () => {
+  for (const path of ['/login', '/api/labs', '/health']) {
+    const res = await rawGet(path);
+    const h = res.headers;
+    assert.equal(h['x-powered-by'], undefined, `${path}: X-Powered-By is gone`);
+    assert.equal(h['x-content-type-options'], 'nosniff', path);
+    assert.equal(h['x-frame-options'], 'DENY', path);
+    assert.equal(h['referrer-policy'], 'same-origin', path);
+    assert.match(h['strict-transport-security'] || '', /max-age=\d{7,}/, `${path}: HSTS for at least ~4 months`);
+    const csp = h['content-security-policy'] || '';
+    for (const directive of ["default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"]) {
+      assert.ok(csp.includes(directive), `${path}: CSP has ${directive}`);
+    }
+    assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, `${path}: no inline code allowed`);
+  }
+});
