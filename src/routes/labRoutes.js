@@ -25,7 +25,7 @@ router.get('/', async (req, res, next) => {
 // POST /api/labs { name, date, startTime, endTime, capacity } -> 201 | 400 | 401 | 403 | 409
 router.post('/', requireAdmin, async (req, res, next) => {
   try {
-    res.status(201).json({ lab: await labService.createLab(req.body) });
+    res.status(201).json({ lab: await labService.createLab(req.body, { caller: req.user }) });
   } catch (err) {
     sendServiceError(res, err, next);
   }
@@ -34,7 +34,7 @@ router.post('/', requireAdmin, async (req, res, next) => {
 // PUT /api/labs/:id { name, date, startTime, endTime, capacity } -> 200 | 400 | 401 | 403 | 404 | 409
 router.put('/:id', requireAdmin, async (req, res, next) => {
   try {
-    res.json({ lab: await labService.updateLab(idParam(req.params.id), req.body) });
+    res.json({ lab: await labService.updateLab(idParam(req.params.id), req.body, { caller: req.user }) });
   } catch (err) {
     sendServiceError(res, err, next);
   }
@@ -44,7 +44,7 @@ router.put('/:id', requireAdmin, async (req, res, next) => {
 // 200 with a body rather than 204: the admin is told how many bookings went with the session.
 router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
-    res.json({ deleted: await labService.deleteLab(idParam(req.params.id)) });
+    res.json({ deleted: await labService.deleteLab(idParam(req.params.id), { caller: req.user }) });
   } catch (err) {
     sendServiceError(res, err, next);
   }

@@ -9,6 +9,7 @@ const {
   NotFoundError,
   DuplicateSessionError,
   CapacityBelowBookingsError,
+  AdminOnlyError,
 } = require('./errors');
 
 const MAX_NAME_LENGTH = 100;
@@ -51,7 +52,13 @@ function isBookable(lab) {
   return !lab.hasStarted && lab.availablePlaces > 0;
 }
 
-// ---- administration (routes allow these for admins only) ------------------------
+// ---- administration: admins only ---------------------------------------------------
+// The rule lives here, not only in the routes (R20): every caller of these functions, HTTP or any
+// future MCP tool, passes the signed-in user as `caller`, and anyone but an admin is refused
+// before anything is read or changed.
+function requireAdminCaller(caller) {
+  if (!caller || caller.role !== 'admin') throw new AdminOnlyError();
+}
 
 function todayInSofia(now) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(now);
@@ -93,7 +100,8 @@ async function rejectDuplicate(input, run) {
 }
 
 // AC-11. A new session must not start on a day that is already over.
-async function createLab(rawInput, { now = new Date() } = {}) {
+async function createLab(rawInput, { now = new Date(), caller } = {}) {
+  requireAdminCaller(caller);
   const input = validateSessionInput(rawInput);
   if (input.date < todayInSofia(now)) throw new ValidationError('date cannot be in the past.');
   const id = await rejectDuplicate(input, () => labData.createSession(input));
@@ -102,7 +110,8 @@ async function createLab(rawInput, { now = new Date() } = {}) {
 
 // AC-12. Capacity may not drop below the active bookings; the session row is locked, so a
 // booking cannot slip in between the count and the change.
-async function updateLab(labSessionId, rawInput) {
+async function updateLab(labSessionId, rawInput, { caller } = {}) {
+  requireAdminCaller(caller);
   validateId(labSessionId, 'labSessionId');
   const input = validateSessionInput(rawInput);
   await withTransaction(async (client) => {
@@ -116,7 +125,8 @@ async function updateLab(labSessionId, rawInput) {
 
 // AC-13. A hard delete: the session and its bookings are removed. Returns how many active
 // bookings went with it, so the admin sees what the delete did.
-async function deleteLab(labSessionId) {
+async function deleteLab(labSessionId, { caller } = {}) {
+  requireAdminCaller(caller);
   validateId(labSessionId, 'labSessionId');
   return withTransaction(async (client) => {
     const session = await labData.lockSessionWithBookings(client, labSessionId);

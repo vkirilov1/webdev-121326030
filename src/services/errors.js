@@ -83,6 +83,14 @@ class StudentsOnlyError extends ForbiddenError {
   }
 }
 
+// Creating, editing and deleting lab sessions is for administrators only (R20).
+class AdminOnlyError extends ForbiddenError {
+  constructor() {
+    super('Only administrators can manage lab sessions.');
+    this.name = 'AdminOnlyError';
+  }
+}
+
 // The request clashes with the current state of the data.
 class ConflictError extends Error {
   constructor(message) {
@@ -144,6 +152,7 @@ module.exports = {
   ForbiddenError,
   NotYourBookingError,
   StudentsOnlyError,
+  AdminOnlyError,
   ConflictError,
   AlreadyBookedError,
   TooManyBookingsError,
