@@ -126,3 +126,25 @@ test('R4 one user gets at most 10 suggestions a minute; the 11th is refused with
   const other = await t.newSignedInStudent();
   assert.equal((await suggest(other)).status, 200, 'another user still gets suggestions');
 });
+
+// ---- R20: the admin rule belongs to the lab service ------------------------------------------
+
+test('R20 the lab service itself refuses to create, edit or delete a session for anyone but an admin', async () => {
+  const labService = require('../src/services/labService');
+  const { ForbiddenError } = require('../src/services/errors');
+  const session = await t.newSession();
+  const input = { name: `R20 lab ${session.id}`, date: '2099-01-01', startTime: '10:00', endTime: '11:00', capacity: 3 };
+
+  for (const caller of [undefined, null, { id: 1, role: 'student' }]) {
+    await assert.rejects(labService.deleteLab(session.id, { caller }), ForbiddenError, `delete as ${JSON.stringify(caller)}`);
+    await assert.rejects(labService.updateLab(session.id, input, { caller }), ForbiddenError, `edit as ${JSON.stringify(caller)}`);
+    await assert.rejects(labService.createLab(input, { caller }), ForbiddenError, `create as ${JSON.stringify(caller)}`);
+  }
+  await assert.rejects(labService.deleteLab(session.id), ForbiddenError, 'no options at all');
+
+  const row = await t.pool.query('SELECT name, capacity FROM lab_sessions WHERE id = $1', [session.id]);
+  assert.equal(row.rowCount, 1, 'the session still exists');
+  assert.notEqual(row.rows[0].name, input.name, 'and was not edited');
+  const made = await t.pool.query('SELECT 1 FROM lab_sessions WHERE name = $1', [input.name]);
+  assert.equal(made.rowCount, 0, 'nothing was created');
+});
